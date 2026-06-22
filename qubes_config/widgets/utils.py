@@ -37,8 +37,7 @@ _ = t.gettext
 def get_feature(vm, feature_name, default_value=None):
     """Get feature, with a working default_value."""
     try:
-        return vm.features.check_with_template_if_allowed(feature_name,
-                                                          default=default_value)
+        return vm.features.get(feature_name, default_value)
     except qubesadmin.exc.QubesDaemonAccessError:
         return default_value
 
