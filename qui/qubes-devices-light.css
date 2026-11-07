@@ -50,3 +50,13 @@ menuitem:hover > box > .dangerous_item {
     color: #858585;
     margin: 2px 0 2px 8px;
 }
+
+/* RTL: mirror the asymmetric spacing above */
+.main_device_label:dir(rtl) {
+    margin-left: 0;
+    margin-right: 5px;
+}
+
+.empty_info:dir(rtl) {
+    margin: 2px 8px 2px 0;
+}
