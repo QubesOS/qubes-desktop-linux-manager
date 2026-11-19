@@ -44,12 +44,8 @@ from qubesadmin.tests.mock_app import (
     MockQubesWhonix,
     QubesTestWrapper,
     GLOBAL_PROPERTIES,
-    ALL_KNOWN_FEATURES,
     MockDevice,
 )
-
-if "check-updates" not in ALL_KNOWN_FEATURES:
-    ALL_KNOWN_FEATURES.append("check-updates")
 
 try:
     from qrexec.policy.admin import (
