@@ -443,13 +443,19 @@ class Device:
     def move_to_vm(self, vm: VM):
         """
         Move this device to *vm*: detach it from whatever holds it, then
-        attach it there.
+        attach it there. A device of a shared class is only attached.
         """
         front = self._get_frontend()
-        if front is not None and front != vm:
+        if front is not None and front != vm and self._exclusive():
             if not self.detach_from_vm(front):
                 return
         self.attach_to_vm(vm)
+
+    def _exclusive(self) -> bool:
+        if not self._backend_domain:
+            return True
+        collection = self._backend_domain.vm_object.devices[self.device_class]
+        return collection.exclusive
 
     def detach_from_all(
         self, with_aux_devices: bool = True, exceptions: List[VM] | None = None
