@@ -320,8 +320,9 @@ class DevicesTray(Gtk.Application):
         self._update_queue(vm, dev_id, dev.device_class)
 
     def device_list_changed(self, vm, event, **_kwargs):
-        # a device can change its description without leaving its port
-        # (e.g. a renamed dm device), which fires no device-added
+        # a device can change its description or its busy state without
+        # leaving its port (e.g. a renamed dm device, a mount inside the
+        # backend), which fires no device-added
         devclass = event.split(":", 1)[1]
         try:
             exposed = list(vm.devices[devclass].get_exposed_devices())
@@ -332,6 +333,7 @@ class DevicesTray(Gtk.Application):
             dev = self.devices.get(backend.Device.id_from_device(device))
             if dev is not None:
                 dev.update_description(device)
+                dev.refresh_busy(device)
 
     def device_removed(self, vm, _event, port):
         for potential_dev_id, potential_dev in self.devices.items():
