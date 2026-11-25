@@ -116,6 +116,7 @@ class DevicesTray(Gtk.Application):
         self.dormant_usbvms: Set[backend.VM] = set()
         self.dev_update_queue: Set = set()
         self.vm_update_queue: Set = set()
+        self.list_update_queue: Set = set()
         self.dev_types: List[str] = []
 
         self.dispatcher: qubesadmin.events.EventsDispatcher = dispatcher
@@ -324,6 +325,15 @@ class DevicesTray(Gtk.Application):
         # leaving its port (e.g. a renamed dm device, a mount inside the
         # backend), which fires no device-added
         devclass = event.split(":", 1)[1]
+        # plugging in a disk fires this once per partition
+        if (vm, devclass) not in self.list_update_queue:
+            self.list_update_queue.add((vm, devclass))
+            asyncio.create_task(self.update_listed(vm, devclass))
+
+    async def update_listed(self, vm, devclass):
+        await asyncio.sleep(0.3)
+        self.list_update_queue.discard((vm, devclass))
+
         try:
             exposed = list(vm.devices[devclass].get_exposed_devices())
         except qubesadmin.exc.QubesException:
