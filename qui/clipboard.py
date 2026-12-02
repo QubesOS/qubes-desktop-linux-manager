@@ -74,6 +74,14 @@ APPVIEWER_LOCK = "/var/run/qubes/appviewer.lock"
 COPY_FEATURE = "gui-default-secure-copy-sequence"
 PASTE_FEATURE = "gui-default-secure-paste-sequence"
 
+MAX_CLIPBOARD_BUFFER_SIZE = 256000
+
+MAX_CLIPBOARD_IMAGE_WIDTH = 4096
+MAX_CLIPBOARD_IMAGE_HEIGHT = 4096
+MAX_CLIPBOARD_IMAGE_BUFFER_SIZE = (
+    MAX_CLIPBOARD_IMAGE_WIDTH * MAX_CLIPBOARD_IMAGE_HEIGHT * 4
+)
+
 DATA_TYPE_TEXT = 0
 DATA_TYPE_IMAGE = 1
 
@@ -466,19 +474,37 @@ class NotificationApp(Gtk.Application):
                     if not pixbuf.get_has_alpha():
                         pixbuf = pixbuf.add_alpha(False, 0, 0, 0)
                     width, height = pixbuf.get_width(), pixbuf.get_height()
+                    if (
+                        width > MAX_CLIPBOARD_IMAGE_WIDTH
+                        or height > MAX_CLIPBOARD_IMAGE_HEIGHT
+                    ):
+                        self.send_notify(
+                            _("Image in dom0 clipboard is too big!"),
+                            icon="dialog-information",
+                        )
+                        return
                     rowstride, pixels = pixbuf.get_rowstride(), pixbuf.get_pixels()
                     rgba = b"".join(
                         pixels[y * rowstride : y * rowstride + width * 4]
                         for y in range(height)
                     )
-                    with open(DATA, "w", encoding="utf-8") as contents:
+                    sent_size = len(rgba)
+                    assert sent_size <= MAX_CLIPBOARD_IMAGE_BUFFER_SIZE
+                    with open(DATA, "wb") as contents:
                         contents.truncate(0)
                     with open(DATA_IMAGE, "wb") as image:
                         image.write(rgba)
-                    sent_size = len(rgba)
                 else:
-                    with open(DATA, "w", encoding="utf-8") as contents:
-                        contents.write(text)
+                    text_enc = text.encode("utf-8")
+                    sent_size = len(text_enc)
+                    if sent_size > MAX_CLIPBOARD_BUFFER_SIZE:
+                        self.send_notify(
+                            _("Text in dom0 clipboard is too big!"),
+                            icon="dialog-information",
+                        )
+                        return
+                    with open(DATA, "wb") as contents:
+                        contents.write(text_enc)
                     if os.path.exists(DATA_IMAGE):
                         with open(DATA_IMAGE, "wb") as image:
                             image.truncate(0)
