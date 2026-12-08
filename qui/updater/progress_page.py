@@ -23,6 +23,7 @@ import contextlib
 import errno
 import gc
 import io
+import math
 import re
 import signal
 import subprocess
@@ -271,7 +272,10 @@ class ProgressPage:
         try:
             name, status, info = line.split()
             if status == "updating":
-                progress = int(float(info))
+                percent = float(info)
+                if not math.isfinite(percent):
+                    return
+                progress = int(min(max(percent, 0.0), 100.0))
                 GLib.idle_add(rows[name].set_update_progress, progress)
                 total_progress = sum(
                     row.get_update_progress() for row in rows.values()
