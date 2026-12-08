@@ -5,6 +5,7 @@ from .gtk3_xwayland_menu_dismisser import (
     get_fullscreen_window_hack,
 )  # isort:skip
 
+import asyncio
 import sys
 import subprocess
 from typing import List
@@ -13,10 +14,23 @@ import gi
 
 gi.require_version("Gtk", "3.0")  # isort:skip
 from gi.repository import Gtk, GObject, Gio, GLib  # isort:skip
+
+try:
+    from gi.events import GLibEventLoopPolicy
+
+    asyncio.set_event_loop_policy(GLibEventLoopPolicy())
+except ImportError:
+    import gbulb
+
+    gbulb.install()
+
 from qubesadmin import Qubes
+import qubesadmin.events
 from qubesadmin.utils import size_to_human
 from qubesadmin import exc
 from qubesadmin.storage import Pool
+
+import qui.utils
 
 import gettext
 
@@ -350,14 +364,15 @@ def emit_notification(gtk_app, title, text, vm=None):
 
 
 class DiskSpace(Gtk.Application):
-    def __init__(self, **properties):
+    def __init__(self, qubes_app, dispatcher, **properties):
         super().__init__(**properties)
 
         self.fullscreen_window_hack = get_fullscreen_window_hack()
         self.pool_warned = False
         self.vms_warned = set()
 
-        self.qubes_app = Qubes()
+        self.qubes_app = qubes_app
+        self.dispatcher = dispatcher
 
         self.set_application_id("org.qubes.qui.tray.DiskSpace")
         self.register()
@@ -373,8 +388,6 @@ class DiskSpace(Gtk.Application):
         self.refresh_icon()
 
         GObject.timeout_add_seconds(120, self.refresh_icon)
-
-        Gtk.main()
 
     def refresh_icon(self):
         pool_data = PoolUsageData(self.qubes_app)
@@ -527,8 +540,20 @@ class DiskSpace(Gtk.Application):
 
 
 def main():
-    app = DiskSpace()
-    app.run()
+    qubes_app = Qubes()
+    # Events keep the list of qubes and their power state up to date, so
+    # qubes created after the widget started are checked too.
+    dispatcher = qubesadmin.events.EventsDispatcher(qubes_app)
+    app = DiskSpace(qubes_app, dispatcher)
+
+    loop = asyncio.get_event_loop()
+    return_code = qui.utils.run_asyncio_and_show_errors(
+        loop,
+        [asyncio.ensure_future(dispatcher.listen_for_events())],
+        "Qubes Disk Space Monitor",
+    )
+    del app
+    return return_code
 
 
 if __name__ == "__main__":
