@@ -6,6 +6,7 @@ from .gtk3_xwayland_menu_dismisser import (
 )  # isort:skip
 
 import asyncio
+import logging
 import sys
 import subprocess
 from typing import List
@@ -36,6 +37,8 @@ import gettext
 
 t = gettext.translation("desktop-linux-manager", fallback=True)
 _ = t.gettext
+
+logger = logging.getLogger("qui-disk-space")
 
 # TODO: add configurable warning levels
 WARN_LEVEL = 0.9
@@ -385,11 +388,21 @@ class DiskSpace(Gtk.Application):
 
         self.icon = Gtk.StatusIcon()
         self.icon.connect("button-press-event", self.make_menu)
+        self.set_icon_state()
         self.refresh_icon()
 
         GObject.timeout_add_seconds(120, self.refresh_icon)
 
     def refresh_icon(self):
+        try:
+            self.check_disk_usage()
+        except Exception:  # pylint: disable=broad-except
+            # an exception would make GLib remove the timer for good; log it
+            # and try again on the next tick, e.g. after qubesd restarted
+            logger.exception("Failed to check disk usage")
+        return True  # needed for Gtk to correctly loop the function
+
+    def check_disk_usage(self):
         pool_data = PoolUsageData(self.qubes_app)
         vm_data = VMUsageData(self.qubes_app)
         pool_warning = pool_data.get_warning()
@@ -430,8 +443,6 @@ class DiskSpace(Gtk.Application):
                     self.vms_warned.add(vm)
         else:
             self.vms_warned = set()
-
-        return True  # needed for Gtk to correctly loop the function
 
     def set_icon_state(self, pool_warning=None, vm_warning=None):
         if pool_warning or vm_warning:
