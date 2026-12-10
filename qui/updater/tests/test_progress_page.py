@@ -320,6 +320,36 @@ def test_set_active_row_none(real_builder):
     assert not sut.copy_button.get_visible()
 
 
+def test_copy_content(real_builder, updateable_vms_list):
+    sut = QubeUpdateDetails(real_builder)
+    row = updateable_vms_list[0]
+
+    with patch(
+        "qui.updater.progress_page.copy_to_global_clipboard"
+    ) as mock_copy, patch("qui.updater.progress_page.show_error") as mock_error:
+        sut.copy_content(None)
+        mock_copy.assert_not_called()
+
+        sut.active_row = row
+        row.buffer = ""
+        sut.copy_content(None)
+        mock_copy.assert_not_called()
+
+        row.buffer = "update log"
+        sut.copy_content(None)
+        mock_copy.assert_called_once_with("update log")
+        mock_error.assert_not_called()
+
+        mock_copy.side_effect = ValueError("too big")
+        sut.copy_content(None)
+        assert mock_error.call_count == 1
+        assert mock_error.call_args[0][2] == "too big"
+
+        mock_copy.side_effect = OSError("denied")
+        sut.copy_content(None)
+        assert mock_error.call_count == 2
+
+
 @patch("asyncio.get_running_loop")
 def test_restart_update(
     mock_get_running_loop,
