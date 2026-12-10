@@ -4,8 +4,9 @@
 
 import pytest
 
-import qui.tray.domains as domains_widget
+from qubesadmin import exc
 from qubesadmin.tests.mock_app import MockDispatcher, MockQube, MockQubes
+import qui.tray.domains as domains_widget
 
 
 @pytest.fixture
@@ -26,7 +27,7 @@ def widget_factory(monkeypatch):
     )
     widgets = []
 
-    def create(*, running=True, guivm="dom0", gui="1", local_name="dom0"):
+    def create(*, running=True, guivm="dom0", gui="1", local_name="dom0", halted=()):
         qapp = MockQubes()
         qapp._local_name = local_name
         qapp._qubes["untrusted"] = MockQube(
@@ -36,6 +37,8 @@ def widget_factory(monkeypatch):
             guivm=guivm,
             features={"gui": gui},
         )
+        for name in halted:
+            qapp._qubes[name] = MockQube(name=name, qapp=qapp, usage=0.25)
         for mock_vm in qapp._qubes.values():
             mock_vm.features["expert-mode"] = None
             mock_vm.features.setdefault("gui", None)
@@ -168,6 +171,107 @@ def test_local_gui_domain_like_dom0(widget_factory, monkeypatch):
     widget.do_unpause_all(None)
     assert unpaused
     assert "untrusted" not in unpaused
+
+
+WORK_TOOLTIP = (
+    "<b>work</b>"
+    "\nTemplate: <b>fedora-36</b>"
+    "\nNetworking: <b>sys-firewall</b>"
+    "\nPrivate storage: <b>0.75GB/1.00GB (75.0%)</b>"
+)
+
+
+def start_qube(widget, name):
+    """Start a qube that was halted at widget start, return its row's label."""
+    widget.dispatcher.handle(name, "domain-pre-start")
+    widget.qapp._qubes[name].running = True
+    widget.qapp.update_vm_calls()
+    widget.dispatcher.handle(name, "domain-start")
+    return widget.menu_items[widget.qapp.domains[name]].name.label
+
+
+def query_tooltip(label):
+    return label.emit("query-tooltip", 0, 0, False, domains_widget.Gtk.Tooltip())
+
+
+def test_storage_read_on_first_tooltip_query(widget_factory):
+    halted = ["personal", "work"]
+    widget = widget_factory(halted=halted)
+    assert not [
+        call
+        for call in widget.qapp.actual_calls
+        if call[0] in halted and call[1].startswith("admin.vm.volume.")
+    ]
+
+    label = start_qube(widget, "work")
+    # Gtk emits query-tooltip only if this is set
+    assert label.get_has_tooltip()
+    # called only if the widget's handler returns False (Gtk then shows the markup)
+    left_to_gtk = []
+    label.connect("query-tooltip", lambda *_args: left_to_gtk.append(True))
+    widget.qapp.actual_calls.clear()
+    assert query_tooltip(label)
+    assert left_to_gtk
+    assert label.get_tooltip_markup() == WORK_TOOLTIP
+    assert {call[1] for call in widget.qapp.actual_calls} == {
+        "admin.vm.volume.List",
+        "admin.vm.volume.Info",
+    }
+    # kept: the next query reads nothing
+    widget.qapp.actual_calls.clear()
+    assert query_tooltip(label)
+    assert not widget.qapp.actual_calls
+
+
+def test_storage_of_empty_qube_not_read_again(widget_factory):
+    # "untrusted" runs at widget start, so it was read then: 0 bytes
+    widget = widget_factory()
+    assert widget.qapp.domains["untrusted"].get_disk_utilization() == 0
+    label = widget.menu_items[widget.qapp.domains["untrusted"]].name.label
+    mock_vm = widget.qapp._qubes["untrusted"]
+    mock_vm.netvm = "sys-net"
+    mock_vm.update_calls()
+    widget.qapp.actual_calls.clear()
+    widget.dispatcher.handle(
+        "untrusted", "property-set:netvm", name="netvm", newvalue="sys-net"
+    )
+    assert query_tooltip(label)
+    # the tooltip follows the change without reading the disk usage again
+    assert "Networking: <b>sys-net</b>" in label.get_tooltip_markup()
+    assert not [
+        call
+        for call in widget.qapp.actual_calls
+        if call[1].startswith("admin.vm.volume.")
+    ]
+
+
+def test_storage_tooltip_while_qubesd_is_down(widget_factory, caplog, capfd):
+    widget = widget_factory(halted=["work"])
+    label = start_qube(widget, "work")
+    answering = widget.qapp.qubesd_call
+    calls = []
+
+    def stops_answering(*args, **kwargs):
+        # qubesd stops after the disk usage, before the private volume size
+        calls.append(args)
+        if len(calls) > 5:
+            raise exc.QubesDaemonCommunicationError("Failed to connect to qubesd")
+        return answering(*args, **kwargs)
+
+    widget.qapp.qubesd_call = stops_answering
+    for _ in range(3):
+        assert not query_tooltip(label)
+    # no tooltip rather than half-read numbers, one log line, no traceback
+    assert label.get_tooltip_markup() is None
+    assert [record.getMessage() for record in caplog.records] == [
+        "Cannot read the disk usage of work: Failed to connect to qubesd"
+    ]
+    assert "Traceback" not in capfd.readouterr().err
+
+    # qubesd is back: the next query shows the right tooltip
+    del widget.qapp.qubesd_call
+    assert query_tooltip(label)
+    assert label.get_tooltip_markup() == WORK_TOOLTIP
 
 
 def test_disconnect_guivm_reset_handler(widget_factory):

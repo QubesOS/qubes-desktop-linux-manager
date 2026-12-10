@@ -13,9 +13,12 @@ from qubesadmin import exc
 from qubesadmin.utils import size_to_human
 
 import gettext
+import logging
 
 t = gettext.translation("desktop-linux-manager", fallback=True)
 _ = t.gettext
+
+logger = logging.getLogger("qui-domains")
 
 #: Icon pixel size at the default 96 DPI; scaled up by :func:`icon_size`.
 BASE_ICON_SIZE = 16
@@ -69,6 +72,7 @@ class DomainDecorator(PropertiesDecorator):
             self.netvm_name = None
             self.cur_storage = None
             self.max_storage = None
+            self.storage_error_logged = False
 
             self.updates_available = False
             self.outdated = False
@@ -77,6 +81,10 @@ class DomainDecorator(PropertiesDecorator):
             self.label = Gtk.Label(xalign=0)
             if self.vm:
                 self.label.set_label(self.vm.name)
+                if self.vm.klass != "AdminVM":
+                    # disk usage is read on the first tooltip query
+                    self.label.set_has_tooltip(True)
+                    self.label.connect("query-tooltip", self.on_query_tooltip)
             else:
                 self.label.set_markup(_("<b>Qube</b>"))
             self.pack_start(self.label, False, False, 0)
@@ -174,17 +182,21 @@ class DomainDecorator(PropertiesDecorator):
                         _("None") if not self.netvm_name else str(self.netvm_name)
                     )
 
-                if not self.cur_storage or storage_changed:
+                if storage_changed:
                     try:
-                        self.cur_storage = self.vm.get_disk_utilization() / 1024**3
+                        cur_storage = self.vm.get_disk_utilization() / 1024**3
                     except (exc.QubesDaemonNoResponseError, KeyError):
-                        self.cur_storage = 0
+                        cur_storage = 0
 
-                if not self.max_storage or storage_changed:
                     try:
-                        self.max_storage = self.vm.volumes["private"].size / 1024**3
+                        max_storage = self.vm.volumes["private"].size / 1024**3
                     except (exc.QubesDaemonNoResponseError, KeyError):
-                        self.max_storage = 0
+                        max_storage = 0
+                    # both or neither, if qubesd stops answering in between
+                    self.cur_storage, self.max_storage = cur_storage, max_storage
+                elif self.cur_storage is None:
+                    # not read yet, on_query_tooltip() will do it
+                    return
 
                 if self.max_storage == 0:
                     perc_storage = 0
@@ -221,6 +233,21 @@ class DomainDecorator(PropertiesDecorator):
                     tooltip += _("\n\nUpdates available.")
 
             self.label.set_tooltip_markup(tooltip)
+
+        def on_query_tooltip(self, *_args):
+            if self.cur_storage is None:
+                try:
+                    self.update_tooltip(storage_changed=True)
+                except exc.QubesException as ex:
+                    # no tooltip rather than a wrong one, try again on the
+                    # next query; this runs on every pointer motion
+                    if not self.storage_error_logged:
+                        logger.warning(
+                            "Cannot read the disk usage of %s: %s", self.vm.name, ex
+                        )
+                        self.storage_error_logged = True
+            # let Gtk show the tooltip markup set by update_tooltip()
+            return False
 
     def name(self):
         namebox = DomainDecorator.VMName(self.vm)
