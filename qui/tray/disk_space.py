@@ -377,6 +377,7 @@ class DiskSpace(Gtk.Application):
         Gtk.main()
 
     def refresh_icon(self):
+        self.qubes_app.domains.clear_cache()
         pool_data = PoolUsageData(self.qubes_app)
         vm_data = VMUsageData(self.qubes_app)
         pool_warning = pool_data.get_warning()
