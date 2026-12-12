@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: qubes-desktop-linux-manager\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 14:34+0200\n"
+"POT-Creation-Date: 2026-12-12 23:57+0200\n"
 "PO-Revision-Date: 2026-11-08 01:19+0200\n"
 "Last-Translator: David wacholder <185147826+David-wacholder@users.noreply.github.com>\n"
 "Language-Team: none\n"
@@ -18,12 +18,13 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: qubes_config/global_config.glade:20 qubes_config/global_config.glade:283
-#: qubes_config/global_config.glade:9952
+#: qubes_config/global_config.glade:10131
 msgid "_Save and Close"
 msgstr "_שמירה וסגירה"
 
 #: qubes_config/global_config.glade:40 qubes_config/global_config.glade:303
-#: qubes_config/global_config.glade:9910 qubes_config/global_config.glade:9972
+#: qubes_config/global_config.glade:10089
+#: qubes_config/global_config.glade:10151
 #: qubes_config/global_config/global_config.py:678
 #: qubes_config/new_qube.glade:240 qubes_config/new_qube.glade:345
 #: qubes_config/widgets/gtk_utils.py:46 qui/updater.glade:781
@@ -55,16 +56,16 @@ msgstr ""
 "לא תוכל לחבר ידנית ל-qube הזה אף אחד מסוגי ההתקנים שנבחרו. זה <b>לא</b> חל "
 "על חיבורים אוטומטיים."
 
-#: qubes_config/global_config.glade:349 qubes_config/global_config.glade:10018
+#: qubes_config/global_config.glade:349 qubes_config/global_config.glade:10197
 msgid "Device"
 msgstr "התקן"
 
-#: qubes_config/global_config.glade:371 qubes_config/global_config.glade:10040
+#: qubes_config/global_config.glade:371 qubes_config/global_config.glade:10219
 #: qui/devices/AttachConfirmationWindow.glade:258
 msgid "Device:"
 msgstr "התקן:"
 
-#: qubes_config/global_config.glade:431 qubes_config/global_config.glade:10118
+#: qubes_config/global_config.glade:431 qubes_config/global_config.glade:10297
 msgid ""
 "This device is not currently connected. The assignment cannot be modified."
 msgstr "ההתקן הזה לא מחובר כרגע. אי אפשר לשנות את ההקצאה."
@@ -97,7 +98,7 @@ msgid ""
 msgstr "אי אפשר להגדיר את סוג ההתקן בנפרד. יש לבחור התקן מהסוג הרצוי."
 
 #: qubes_config/global_config.glade:533 qubes_config/global_config.glade:1288
-#: qubes_config/global_config.glade:9350 qubes_config/new_qube.glade:1909
+#: qubes_config/global_config.glade:9529 qubes_config/new_qube.glade:1909
 msgid " "
 msgstr " "
 
@@ -147,17 +148,17 @@ msgstr "לשאול לאיזה מה-qubes שנבחרו לחבר"
 msgid "Read-only (only for block devices)"
 msgstr "קריאה בלבד (רק להתקני בלוק)"
 
-#: qubes_config/global_config.glade:793 qubes_config/global_config.glade:10265
+#: qubes_config/global_config.glade:793 qubes_config/global_config.glade:10444
 msgid "Qubes"
 msgstr "Qubes"
 
-#: qubes_config/global_config.glade:882 qubes_config/global_config.glade:2384
-#: qubes_config/global_config.glade:2682 qubes_config/global_config.glade:2917
-#: qubes_config/global_config.glade:10354
+#: qubes_config/global_config.glade:882 qubes_config/global_config.glade:2562
+#: qubes_config/global_config.glade:2860 qubes_config/global_config.glade:3095
+#: qubes_config/global_config.glade:10533
 msgid "Add qube"
 msgstr "הוספת qube"
 
-#: qubes_config/global_config.glade:923 qubes_config/global_config.glade:10395
+#: qubes_config/global_config.glade:923 qubes_config/global_config.glade:10574
 msgid "A device cannot be attached to its own backend qube."
 msgstr "אי אפשר לחבר התקן ל-qube הצד האחורי שלו."
 
@@ -265,13 +266,13 @@ msgstr ""
 #: qubes_config/global_config.glade:1511 qubes_config/global_config.glade:1523
 #: qubes_config/global_config.glade:1535 qubes_config/global_config.glade:1547
 #: qubes_config/global_config.glade:1789 qubes_config/global_config.glade:2035
-#: qubes_config/global_config.glade:3047 qubes_config/global_config.glade:3294
-#: qubes_config/global_config.glade:3544 qubes_config/global_config.glade:3858
-#: qubes_config/global_config.glade:4192 qubes_config/global_config.glade:4544
-#: qubes_config/global_config.glade:4908 qubes_config/global_config.glade:5263
-#: qubes_config/global_config.glade:5549 qubes_config/global_config.glade:5791
-#: qubes_config/global_config.glade:6308 qubes_config/global_config.glade:6900
-#: qubes_config/global_config.glade:7164 qubes_config/global_config.glade:8656
+#: qubes_config/global_config.glade:3226 qubes_config/global_config.glade:3473
+#: qubes_config/global_config.glade:3723 qubes_config/global_config.glade:4037
+#: qubes_config/global_config.glade:4371 qubes_config/global_config.glade:4723
+#: qubes_config/global_config.glade:5087 qubes_config/global_config.glade:5442
+#: qubes_config/global_config.glade:5728 qubes_config/global_config.glade:5970
+#: qubes_config/global_config.glade:6487 qubes_config/global_config.glade:7079
+#: qubes_config/global_config.glade:7343 qubes_config/global_config.glade:8835
 msgid "anchor"
 msgstr "עוגן"
 
@@ -296,7 +297,7 @@ msgid "Additional dom0 memory:"
 msgstr "זיכרון נוסף ל-dom0:"
 
 #: qubes_config/global_config.glade:1656 qubes_config/global_config.glade:1696
-#: qubes_config/global_config.glade:5717 qubes_config/new_qube.glade:1419
+#: qubes_config/global_config.glade:5896 qubes_config/new_qube.glade:1419
 msgid "MiB"
 msgstr "MiB"
 
@@ -320,14 +321,14 @@ msgstr ""
 " מובנות במחשבים ניידים הן בדרך כלל לא מקלדות USB.)"
 
 #: qubes_config/global_config.glade:1842
-#: qubes_config/global_config/usb_devices.py:244
+#: qubes_config/global_config/usb_devices.py:250
 msgid "Unexpected policy file contents:"
 msgstr "תוכן לא צפוי בקובץ כללי ההרשאות:"
 
-#: qubes_config/global_config.glade:1868 qubes_config/global_config.glade:2247
-#: qubes_config/global_config.glade:4596 qubes_config/global_config.glade:5891
-#: qubes_config/global_config.glade:6407 qubes_config/global_config.glade:7216
-#: qubes_config/global_config.glade:7865 qubes_config/global_config.glade:8709
+#: qubes_config/global_config.glade:1868 qubes_config/global_config.glade:2425
+#: qubes_config/global_config.glade:4775 qubes_config/global_config.glade:6070
+#: qubes_config/global_config.glade:6586 qubes_config/global_config.glade:7395
+#: qubes_config/global_config.glade:8044 qubes_config/global_config.glade:8888
 msgid ""
 "Custom policy changes found. The changes below may be overwritten by "
 "existing custom policy changes. View the files listed below to verify the "
@@ -359,18 +360,18 @@ msgid "<b>Touchscreen/Tablet</b>: "
 msgstr "<b>מסך מגע/טאבלט</b>: "
 
 #: qubes_config/global_config.glade:2050
-msgid "U2F devices"
-msgstr "התקני U2F"
+msgid "Hardware Security Keys"
+msgstr "מפתחות אבטחה חומרתיים"
 
 #: qubes_config/global_config.glade:2067
 msgid ""
-"Qubes U2F Proxy allows you to use Universal 2nd Factor (U2F) two-factor authentication (2FA) devices without exposing the whole device and all of its contents to every qube. <a href=\"https://www.qubes-os.org/doc/u2f-proxy/\">Learn more.</a>\n"
+"Qubes CTAP proxy allows you to use hardware security keys (compatible with U2F/FIDO2) without exposing the whole device and all of its contents to every qube. <a href=\"https://www.qubes-os.org/doc/ctap-proxy/\">Learn more.</a>\n"
 "\n"
-"<b>Note:</b> In order to use the U2F proxy in a qube, its template must have the <tt>qubes-u2f</tt> package installed. By default, a qube can use only keys that it has registered itself."
+"<b>Note:</b> In order to use the proxy in a qube, its template must have the <tt>qubes-ctap</tt> package installed. By default, a qube can use only keys that it has registered itself."
 msgstr ""
-"‏Qubes U2F Proxy מאפשר להשתמש בהתקני אימות דו-שלבי (2FA) מסוג Universal 2nd Factor (U2F) בלי לחשוף את כל ההתקן ואת כל התוכן שלו לכל qube. <a href=\"https://www.qubes-os.org/doc/u2f-proxy/\">מידע נוסף.</a>\n"
+"‏Qubes CTAP proxy מאפשר להשתמש במפתחות אבטחה חומרתיים (תואמי U2F/FIDO2) בלי לחשוף את כל ההתקן ואת כל התוכן שלו לכל qube. <a href=\"https://www.qubes-os.org/doc/ctap-proxy/\">מידע נוסף.</a>\n"
 "\n"
-"<b>הערה:</b> כדי להשתמש ב-U2F proxy ב-qube, יש להתקין את החבילה <tt>qubes-u2f</tt> בתבנית שלו. בברירת המחדל, qube יכול להשתמש רק במפתחות שהוא רשם בעצמו."
+"<b>הערה:</b> כדי להשתמש ב-proxy ב-qube, יש להתקין את החבילה <tt>qubes-ctap</tt> בתבנית שלו. בברירת המחדל, qube יכול להשתמש רק במפתחות שהוא רשם בעצמו."
 
 #: qubes_config/global_config.glade:2099
 msgid "<b>USB qube</b>"
@@ -391,56 +392,76 @@ msgstr ""
 
 #: qubes_config/global_config.glade:2220
 msgid ""
-"The Qubes U2F Proxy service is not installed in the USB qube. If you wish to"
-" use this service, install the <tt>qubes-u2f</tt> package in the template on"
-" which the USB qube is based."
+"The Qubes CTAP Proxy service is not installed in the USB qube. If you wish "
+"to use this service, install the <tt>qubes-ctap</tt> package in the template"
+" on which the USB qube is based."
 msgstr ""
-"שירות Qubes U2F Proxy לא מותקן ב-qube ה-USB. כדי להשתמש בשירות, יש להתקין את"
-" החבילה <tt>qubes-u2f</tt> בתבנית שעליה מבוסס ה-qube של ה-USB."
+"שירות Qubes CTAP Proxy לא מותקן ב-qube ה-USB. כדי להשתמש בשירות, יש להתקין "
+"את החבילה <tt>qubes-ctap</tt> בתבנית שעליה מבוסס ה-qube של ה-USB."
 
-#: qubes_config/global_config.glade:2294
-msgid "<b>Enable the Qubes U2F Proxy</b> service"
-msgstr "<b>הפעלת השירות Qubes U2F Proxy</b>"
+#: qubes_config/global_config.glade:2259
+msgid "Install Proxy in USB qube"
+msgstr "התקנת ה-Proxy ב-qube ה-USB"
 
-#: qubes_config/global_config.glade:2322
-msgid "<b>List of qubes that can use the U2F Proxy:</b>"
-msgstr "<b>רשימת ה-qubes שיכולים להשתמש ב-U2F Proxy:</b>"
-
-#: qubes_config/global_config.glade:2437 qubes_config/global_config.glade:2718
-#: qubes_config/global_config.glade:2953
+#: qubes_config/global_config.glade:2305
 msgid ""
-"If you don't see the desired qube here, install the <tt>qubes-u2f</tt> "
+"If you can't find a qube you want to use Qubes CTAP Proxy service in below, "
+"it does not have <tt>qubes-ctap</tt> package installed. You can install this"
+" package in any qube or its template here."
+msgstr ""
+"אם qube שבו רוצים להשתמש בשירות Qubes CTAP Proxy לא מופיע למטה, החבילה "
+"<tt>qubes-ctap</tt> לא מותקנת בו. כאן אפשר להתקין את החבילה בכל qube או "
+"בתבנית שלו."
+
+#: qubes_config/global_config.glade:2376
+msgid "Install Proxy in qube"
+msgstr "התקנת ה-Proxy ב-qube"
+
+#: qubes_config/global_config.glade:2472
+msgid "<b>Enable the Qubes CTAP Proxy</b> service"
+msgstr "<b>הפעלת השירות Qubes CTAP Proxy</b>"
+
+#: qubes_config/global_config.glade:2500
+msgid "<b>List of qubes that can use the Qubes CTAP Proxy:</b>"
+msgstr "<b>רשימת ה-qubes שיכולים להשתמש ב-Qubes CTAP Proxy:</b>"
+
+#: qubes_config/global_config.glade:2615 qubes_config/global_config.glade:2896
+#: qubes_config/global_config.glade:3131
+msgid ""
+"If you don't see the desired qube here, install the <tt>qubes-ctap</tt> "
 "package in the template on which it is based (or, if it's a standalone, in "
 "the qube itself)."
 msgstr ""
-"אם ה-qube הרצוי לא מופיע כאן, יש להתקין את החבילה <tt>qubes-u2f</tt> בתבנית "
-"שעליה הוא מבוסס (או, אם הוא qube עצמאי, ב-qube עצמו)."
+"אם ה-qube הרצוי לא מופיע כאן, יש להתקין את החבילה <tt>qubes-ctap</tt> בתבנית"
+" שעליה הוא מבוסס (או, אם הוא qube עצמאי, ב-qube עצמו)."
 
-#: qubes_config/global_config.glade:2484
-msgid "Enable <b>registering new keys</b> with the U2F Proxy service"
-msgstr "הפעלת <b>רישום מפתחות חדשים</b> בשירות U2F Proxy"
+#: qubes_config/global_config.glade:2662
+msgid "Enable <b>registering new keys</b> with the Qubes CTAP Proxy service"
+msgstr "הפעלת <b>רישום מפתחות חדשים</b> בשירות Qubes CTAP Proxy"
 
-#: qubes_config/global_config.glade:2517
+#: qubes_config/global_config.glade:2695
 msgid "<b>All qubes</b>"
 msgstr "<b>כל ה-qubes</b>"
 
-#: qubes_config/global_config.glade:2530
+#: qubes_config/global_config.glade:2708
 msgid "selected above can register new keys"
 msgstr "שנבחרו למעלה יכולים לרשום מפתחות חדשים"
 
-#: qubes_config/global_config.glade:2569
+#: qubes_config/global_config.glade:2747
 msgid "<b>Only selected qubes</b>"
 msgstr "<b>רק qubes שנבחרו</b>"
 
-#: qubes_config/global_config.glade:2582
+#: qubes_config/global_config.glade:2760
 msgid "can register new keys"
 msgstr "יכולים לרשום מפתחות חדשים"
 
-#: qubes_config/global_config.glade:2775
-msgid "Allow some qubes to access <b>ALL</b> keys stored on your U2F device"
-msgstr "לאפשר לחלק מה-qubes גישה ל<b>כל</b> המפתחות שבהתקן ה-U2F"
+#: qubes_config/global_config.glade:2953
+msgid ""
+"Allow some qubes to access <b>ALL</b> keys stored on your hardware security "
+"device"
+msgstr "לאפשר לחלק מה-qubes גישה ל<b>כל</b> המפתחות שבהתקן האבטחה החומרתי"
 
-#: qubes_config/global_config.glade:2826
+#: qubes_config/global_config.glade:3004
 msgid ""
 "Caution:\n"
 "<b>All</b> keys, including those registered by other qubes and those registered previously, will be available to the qubes selected below."
@@ -448,16 +469,16 @@ msgstr ""
 "זהירות:\n"
 "<b>כל</b> המפתחות, כולל מפתחות שנרשמו על ידי qubes אחרים ומפתחות שנרשמו בעבר, יהיו זמינים ל-qubes שנבחרו למטה."
 
-#: qubes_config/global_config.glade:3012
+#: qubes_config/global_config.glade:3191
 #: qubes_config/global_config/device_attachments.py:75
 msgid "USB Devices"
 msgstr "התקני USB"
 
-#: qubes_config/global_config.glade:3062
+#: qubes_config/global_config.glade:3241
 msgid "Device Attachment Policy"
 msgstr "כללי הרשאות לחיבור התקנים"
 
-#: qubes_config/global_config.glade:3078
+#: qubes_config/global_config.glade:3257
 msgid ""
 "You can block the ability to manually attach some (or all) device types or "
 "devices to selected qubes. This does <b>not</b> apply to automatic "
@@ -466,30 +487,30 @@ msgstr ""
 "אפשר לחסום את האפשרות לחבר ידנית חלק מסוגי ההתקנים או ההתקנים (או את כולם) "
 "ל-qubes שנבחרו. זה <b>לא</b> חל על חיבור אוטומטי שמוגדר למטה."
 
-#: qubes_config/global_config.glade:3101
+#: qubes_config/global_config.glade:3280
 msgid "No policy rules defined"
 msgstr "לא הוגדרו כללי הרשאות"
 
-#: qubes_config/global_config.glade:3153 qubes_config/global_config.glade:3403
-#: qubes_config/global_config.glade:3650
+#: qubes_config/global_config.glade:3332 qubes_config/global_config.glade:3582
+#: qubes_config/global_config.glade:3829
 msgid "Add new rule"
 msgstr "הוספת כלל חדש"
 
-#: qubes_config/global_config.glade:3207 qubes_config/global_config.glade:3457
-#: qubes_config/global_config.glade:3704
+#: qubes_config/global_config.glade:3386 qubes_config/global_config.glade:3636
+#: qubes_config/global_config.glade:3883
 msgid "Edit selected rule"
 msgstr "עריכת הכלל שנבחר"
 
-#: qubes_config/global_config.glade:3261 qubes_config/global_config.glade:3511
-#: qubes_config/global_config.glade:3758
+#: qubes_config/global_config.glade:3440 qubes_config/global_config.glade:3690
+#: qubes_config/global_config.glade:3937
 msgid "Remove selected rule"
 msgstr "הסרת הכלל שנבחר"
 
-#: qubes_config/global_config.glade:3309
+#: qubes_config/global_config.glade:3488
 msgid "Device Assignment"
 msgstr "הקצאת התקנים"
 
-#: qubes_config/global_config.glade:3325
+#: qubes_config/global_config.glade:3504
 msgid ""
 "Devices can be assigned to selected qubes. The device will be attached as "
 "soon as the qube is running and the device is available (e.g. plugged in)."
@@ -497,15 +518,15 @@ msgstr ""
 "אפשר להקצות התקנים ל-qubes שנבחרו. ההתקן יחובר ברגע שה-qube פועל וההתקן זמין"
 " (למשל, מחובר למחשב)."
 
-#: qubes_config/global_config.glade:3351
+#: qubes_config/global_config.glade:3530
 msgid "No automatic assignments defined"
 msgstr "לא הוגדרו הקצאות אוטומטיות"
 
-#: qubes_config/global_config.glade:3559
+#: qubes_config/global_config.glade:3738
 msgid "Required Devices"
 msgstr "התקנים נדרשים"
 
-#: qubes_config/global_config.glade:3575
+#: qubes_config/global_config.glade:3754
 msgid ""
 "A qube can require a device to start. This option is supported only for "
 "block and PCI devices, not for USB devices."
@@ -513,53 +534,53 @@ msgstr ""
 "‏qube יכול לדרוש התקן כדי להתחיל לפעול. האפשרות הזו נתמכת רק בהתקני בלוק "
 "ו-PCI, לא בהתקני USB."
 
-#: qubes_config/global_config.glade:3598
+#: qubes_config/global_config.glade:3777
 msgid "No required assignments defined"
 msgstr "לא הוגדרו הקצאות נדרשות"
 
-#: qubes_config/global_config.glade:3822
+#: qubes_config/global_config.glade:4001
 msgid "Device Assignments"
 msgstr "הקצאות התקנים"
 
-#: qubes_config/global_config.glade:3873
+#: qubes_config/global_config.glade:4052
 msgid "Dom0 updates"
 msgstr "עדכוני dom0"
 
-#: qubes_config/global_config.glade:3890
+#: qubes_config/global_config.glade:4069
 msgid ""
 "Choose how updates are applied to dom0 to maintain system security and "
 "stability."
 msgstr ""
 "יש לבחור איך עדכונים מוחלים על dom0 כדי לשמור על האבטחה והיציבות של המערכת."
 
-#: qubes_config/global_config.glade:3918
+#: qubes_config/global_config.glade:4097
 msgid "Dom0 update proxy: "
 msgstr "‏Proxy לעדכוני dom0: "
 
-#: qubes_config/global_config.glade:3934
+#: qubes_config/global_config.glade:4113
 msgid ""
 "Dom0 uses a service qube as an update proxy to download updates securely."
 msgstr ""
 "‏dom0 משתמש ב-qube שירות כ-proxy לעדכונים כדי להוריד עדכונים בצורה מאובטחת."
 
-#: qubes_config/global_config.glade:3994
+#: qubes_config/global_config.glade:4173
 msgid "Error accessing repository data. Cannot change update settings."
 msgstr "שגיאה בגישה לנתוני המאגר. אי אפשר לשנות את הגדרות העדכון."
 
-#: qubes_config/global_config.glade:4030
+#: qubes_config/global_config.glade:4209
 msgid "Enable <b>stable</b> updates only <b>(recommended)</b>"
 msgstr "הפעלת עדכונים <b>יציבים</b> בלבד <b>(מומלץ)</b>"
 
-#: qubes_config/global_config.glade:4046
+#: qubes_config/global_config.glade:4225
 msgid ""
 "Stable updates are well-tested and safe but may take time to be released."
 msgstr "עדכונים יציבים נבדקים היטב ובטוחים, אבל השחרור שלהם עשוי להתעכב."
 
-#: qubes_config/global_config.glade:4089
+#: qubes_config/global_config.glade:4268
 msgid "Enable <b>security-related testing</b> updates only"
 msgstr "הפעלת עדכוני <b>בדיקה הקשורים לאבטחה</b> בלבד"
 
-#: qubes_config/global_config.glade:4106
+#: qubes_config/global_config.glade:4285
 msgid ""
 "This option allows for timely security fixes while minimizing bugs from non-"
 "security updates. Suitable for advanced users willing to trade some "
@@ -568,11 +589,11 @@ msgstr ""
 "האפשרות הזו מספקת תיקוני אבטחה בזמן ומצמצמת באגים מעדכונים שלא קשורים "
 "לאבטחה. מתאימה למשתמשים מתקדמים שמוכנים לוותר על מעט יציבות לטובת אבטחה."
 
-#: qubes_config/global_config.glade:4149
+#: qubes_config/global_config.glade:4328
 msgid "Enable <b>all testing</b> updates"
 msgstr "הפעלת <b>כל עדכוני הבדיקה</b>"
 
-#: qubes_config/global_config.glade:4165
+#: qubes_config/global_config.glade:4344
 msgid ""
 "This option provides immediate access to all changes, but updates may "
 "contain bugs that reduce system stability. Suitable for users who wish to "
@@ -583,11 +604,11 @@ msgstr ""
 "שפוגעים ביציבות המערכת. מתאימה למשתמשים שרוצים לעזור בבדיקת פיצ'רים חדשים. "
 "לא מומלצת למערכות יציבות או למערכות ייצור."
 
-#: qubes_config/global_config.glade:4207
+#: qubes_config/global_config.glade:4386
 msgid "Check for qube updates"
 msgstr "בדיקת עדכונים ל-qubes"
 
-#: qubes_config/global_config.glade:4224
+#: qubes_config/global_config.glade:4403
 msgid ""
 "All qubes that have network access can check for updates. If such a qube is "
 "based on a template, you will be notified when updates are available for "
@@ -596,11 +617,11 @@ msgstr ""
 "כל ה-qubes שיש להם גישה לרשת יכולים לבדוק אם יש עדכונים. אם qube כזה מבוסס "
 "על תבנית, תקבל הודעה כשיש עדכונים לתבנית הזו."
 
-#: qubes_config/global_config.glade:4249
+#: qubes_config/global_config.glade:4428
 msgid "Check for and notify me about dom0 updates "
 msgstr "לבדוק עדכונים ל-dom0 ולהודיע לי עליהם "
 
-#: qubes_config/global_config.glade:4288
+#: qubes_config/global_config.glade:4467
 msgid ""
 "The setting below will be applied only to <b>existing</b> qubes. New qubes "
 "have checking for updates <b>enabled</b> by default."
@@ -608,33 +629,33 @@ msgstr ""
 "ההגדרה שלמטה תוחל רק על qubes <b>קיימים</b>. ב-qubes חדשים בדיקת העדכונים "
 "<b>מופעלת</b> בברירת המחדל."
 
-#: qubes_config/global_config.glade:4319
+#: qubes_config/global_config.glade:4498
 msgid "<b>Enable</b> checking for updates for all existing qubes"
 msgstr "<b>הפעלת</b> בדיקת עדכונים לכל ה-qubes הקיימים"
 
-#: qubes_config/global_config.glade:4348
+#: qubes_config/global_config.glade:4527
 msgid "<b>Disable</b> checking for updates for all existing qubes"
 msgstr "<b>השבתת</b> בדיקת עדכונים לכל ה-qubes הקיימים"
 
-#: qubes_config/global_config.glade:4391
+#: qubes_config/global_config.glade:4570
 msgid ""
 "Except for the following qubes, for which checking for updates will be "
 msgstr "חוץ מה-qubes הבאים, שבהם בדיקת העדכונים תהיה "
 
-#: qubes_config/global_config.glade:4403
+#: qubes_config/global_config.glade:4582
 #: qubes_config/global_config/updates_handler.py:314
 msgid "<b>disabled</b>"
 msgstr "<b>מושבתת</b>"
 
-#: qubes_config/global_config.glade:4504
+#: qubes_config/global_config.glade:4683
 msgid "Add exception"
 msgstr "הוספת חריגה"
 
-#: qubes_config/global_config.glade:4559
+#: qubes_config/global_config.glade:4738
 msgid "Update proxy"
 msgstr "‏Proxy לעדכונים"
 
-#: qubes_config/global_config.glade:4576
+#: qubes_config/global_config.glade:4755
 msgid ""
 "Templates don't have direct network access. Instead, a service qube called "
 "an \"update proxy\" downloads updates for them."
@@ -642,9 +663,9 @@ msgstr ""
 "לתבניות אין גישה ישירה לרשת. במקום זאת, qube שירות שנקרא \"proxy לעדכונים\" "
 "מוריד עבורן עדכונים."
 
-#: qubes_config/global_config.glade:4637 qubes_config/global_config.glade:5932
-#: qubes_config/global_config.glade:6448 qubes_config/global_config.glade:7257
-#: qubes_config/global_config.glade:7906 qubes_config/global_config.glade:8750
+#: qubes_config/global_config.glade:4816 qubes_config/global_config.glade:6111
+#: qubes_config/global_config.glade:6627 qubes_config/global_config.glade:7436
+#: qubes_config/global_config.glade:8085 qubes_config/global_config.glade:8929
 msgid ""
 "Some policy rules could not be parsed. They are correct but are too "
 "complicated for this tool to handle. These rules will be discarded on save. "
@@ -653,11 +674,11 @@ msgstr ""
 "לא ניתן היה לפענח חלק מכללי ההרשאות. הם תקינים, אבל מסובכים מדי לכלי הזה. "
 "הכללים האלה יימחקו בשמירה. הכללים שהושפעו:"
 
-#: qubes_config/global_config.glade:4736
+#: qubes_config/global_config.glade:4915
 msgid "<b>Whonix</b> update proxy"
 msgstr "‏Proxy לעדכוני <b>Whonix</b>"
 
-#: qubes_config/global_config.glade:4752
+#: qubes_config/global_config.glade:4931
 msgid ""
 "All Whonix qubes (those with the <tt>whonix-updatevm</tt> tag) will use this"
 " qube as an update proxy. This qube must be a Whonix gateway (e.g., <tt>sys-"
@@ -667,85 +688,85 @@ msgstr ""
 " כ-proxy לעדכונים. ה-qube הזה חייב להיות gateway של Whonix (למשל, <tt>sys-"
 "whonix</tt>)."
 
-#: qubes_config/global_config.glade:4777
+#: qubes_config/global_config.glade:4956
 msgid "<b>Default</b> update proxy"
 msgstr "‏Proxy <b>ברירת מחדל</b> לעדכונים"
 
-#: qubes_config/global_config.glade:4807 qubes_config/global_config.glade:7496
-#: qubes_config/global_config.glade:8324 qubes_config/global_config.glade:8988
+#: qubes_config/global_config.glade:4986 qubes_config/global_config.glade:7675
+#: qubes_config/global_config.glade:8503 qubes_config/global_config.glade:9167
 msgid "<b>With the following exceptions:</b>"
 msgstr "<b>עם החריגות הבאות:</b>"
 
-#: qubes_config/global_config.glade:4850 qubes_config/global_config.glade:6026
-#: qubes_config/global_config.glade:6564
+#: qubes_config/global_config.glade:5029 qubes_config/global_config.glade:6205
+#: qubes_config/global_config.glade:6743
 msgid "<b>QUBE</b>"
 msgstr "<b>QUBE</b>"
 
-#: qubes_config/global_config.glade:4864
+#: qubes_config/global_config.glade:5043
 msgid "<b>UPDATE PROXY</b>"
 msgstr "‏<b>PROXY לעדכונים</b>"
 
-#: qubes_config/global_config.glade:4888 qubes_config/global_config.glade:6077
-#: qubes_config/global_config.glade:6615 qubes_config/global_config.glade:7535
-#: qubes_config/global_config.glade:8361 qubes_config/global_config.glade:9027
+#: qubes_config/global_config.glade:5067 qubes_config/global_config.glade:6256
+#: qubes_config/global_config.glade:6794 qubes_config/global_config.glade:7714
+#: qubes_config/global_config.glade:8540 qubes_config/global_config.glade:9206
 msgid "No exceptions"
 msgstr "אין חריגות"
 
-#: qubes_config/global_config.glade:4947 qubes_config/global_config.glade:6125
-#: qubes_config/global_config.glade:6663 qubes_config/global_config.glade:7583
-#: qubes_config/global_config.glade:8409 qubes_config/global_config.glade:9075
+#: qubes_config/global_config.glade:5126 qubes_config/global_config.glade:6304
+#: qubes_config/global_config.glade:6842 qubes_config/global_config.glade:7762
+#: qubes_config/global_config.glade:8588 qubes_config/global_config.glade:9254
 msgid "Add Exception"
 msgstr "הוספת חריגה"
 
-#: qubes_config/global_config.glade:4975
+#: qubes_config/global_config.glade:5154
 msgid "Template repositories"
 msgstr "מאגרי תבניות"
 
-#: qubes_config/global_config.glade:4992
+#: qubes_config/global_config.glade:5171
 msgid ""
 "The Qubes Template Manager will be able to install templates from these "
 "repositories."
 msgstr "מנהל התבניות של Qubes יוכל להתקין תבניות מהמאגרים האלה."
 
-#: qubes_config/global_config.glade:5014
+#: qubes_config/global_config.glade:5193
 msgid "Official templates"
 msgstr "תבניות רשמיות"
 
-#: qubes_config/global_config.glade:5019
+#: qubes_config/global_config.glade:5198
 msgid "The official template repositories are always enabled."
 msgstr "מאגרי התבניות הרשמיים תמיד מופעלים."
 
-#: qubes_config/global_config.glade:5047
+#: qubes_config/global_config.glade:5226
 msgid "Official testing templates"
 msgstr "תבניות רשמיות בבדיקה"
 
-#: qubes_config/global_config.glade:5062 qubes_config/global_config.glade:5167
+#: qubes_config/global_config.glade:5241 qubes_config/global_config.glade:5346
 msgid ""
 "Templates that are still in testing may contain bugs. Recommended for "
 "testers only."
 msgstr "תבניות שעדיין בבדיקה עלולות להכיל באגים. מומלץ לבודקים בלבד."
 
-#: qubes_config/global_config.glade:5099
+#: qubes_config/global_config.glade:5278
 msgid "Community templates"
 msgstr "תבניות קהילה"
 
-#: qubes_config/global_config.glade:5114
+#: qubes_config/global_config.glade:5293
 msgid "This repository contains templates maintained by the Qubes community."
 msgstr "המאגר הזה מכיל תבניות שהקהילה של Qubes מתחזקת."
 
-#: qubes_config/global_config.glade:5152
+#: qubes_config/global_config.glade:5331
 msgid "Community testing templates"
 msgstr "תבניות קהילה בבדיקה"
 
-#: qubes_config/global_config.glade:5227
+#: qubes_config/global_config.glade:5406
 msgid "Updates"
 msgstr "עדכונים"
 
-#: qubes_config/global_config.glade:5278
+#: qubes_config/global_config.glade:5457
 msgid "Disposable qubes"
 msgstr "‏qubes זמניים"
 
-#: qubes_config/global_config.glade:5294
+#: qubes_config/global_config.glade:5473
 msgid ""
 "Disposable qubes are isolated, one-use qubes. A disposable's contents are "
 "erased when it is stopped."
@@ -753,73 +774,73 @@ msgstr ""
 "‏qubes זמניים הם qubes מבודדים לשימוש חד-פעמי. התוכן של qube זמני נמחק כשהוא"
 " נעצר."
 
-#: qubes_config/global_config.glade:5312
+#: qubes_config/global_config.glade:5491
 msgid "Disposable qube templates"
 msgstr "תבניות ל-qubes זמניים"
 
-#: qubes_config/global_config.glade:5334
+#: qubes_config/global_config.glade:5513
 msgid "Default disposable template:"
 msgstr "תבנית ברירת המחדל ל-qubes זמניים:"
 
-#: qubes_config/global_config.glade:5350
+#: qubes_config/global_config.glade:5529
 msgid "Disposable qubes will by default launch from this qube."
 msgstr "‏qubes זמניים יופעלו בברירת המחדל מה-qube הזה."
 
-#: qubes_config/global_config.glade:5404
+#: qubes_config/global_config.glade:5583
 msgid "<b>NAME</b>"
 msgstr "<b>שם</b>"
 
-#: qubes_config/global_config.glade:5420
+#: qubes_config/global_config.glade:5599
 msgid "<b>BASED ON</b>"
 msgstr "<b>מבוסס על</b>"
 
-#: qubes_config/global_config.glade:5435
+#: qubes_config/global_config.glade:5614
 msgid "<b>NET QUBE</b>"
 msgstr "‏<b>QUBE רשת</b>"
 
-#: qubes_config/global_config.glade:5450
+#: qubes_config/global_config.glade:5629
 msgid "<b>PRELOAD</b>"
 msgstr "<b>טעינה מראש</b>"
 
-#: qubes_config/global_config.glade:5476
+#: qubes_config/global_config.glade:5655
 msgid "No disposable templates"
 msgstr "אין תבניות ל-qubes זמניים"
 
-#: qubes_config/global_config.glade:5523
+#: qubes_config/global_config.glade:5702
 msgid "Create a new disposable template"
 msgstr "יצירת תבנית חדשה ל-qubes זמניים"
 
-#: qubes_config/global_config.glade:5564
+#: qubes_config/global_config.glade:5743
 msgid "Preloading"
 msgstr "טעינה מראש"
 
-#: qubes_config/global_config.glade:5581
+#: qubes_config/global_config.glade:5760
 msgid "Preloaded qubes  are available immediately, but each one uses memory. "
 msgstr "‏qubes שנטענו מראש זמינים מיד, אבל כל אחד מהם משתמש בזיכרון. "
 
-#: qubes_config/global_config.glade:5660
+#: qubes_config/global_config.glade:5839
 msgid "Disposables to preload from default disposable template"
 msgstr "‏qubes זמניים לטעינה מראש מתבנית ברירת המחדל ל-qubes זמניים"
 
-#: qubes_config/global_config.glade:5676
+#: qubes_config/global_config.glade:5855
 msgid "Protected memory "
 msgstr "זיכרון מוגן "
 
-#: qubes_config/global_config.glade:5739
+#: qubes_config/global_config.glade:5918
 msgid "Preload disposables from default disposable template"
 msgstr "טעינה מראש של qubes זמניים מתבנית ברירת המחדל ל-qubes זמניים"
 
-#: qubes_config/global_config.glade:5755
+#: qubes_config/global_config.glade:5934
 msgid ""
 "The amount of free system memory that will never be used for preloading "
 "disposables."
 msgstr "כמות הזיכרון הפנוי במערכת שלעולם לא תשמש לטעינה מראש של qubes זמניים."
 
-#: qubes_config/global_config.glade:5806
+#: qubes_config/global_config.glade:5985
 msgid "Open in Disposable Qube"
 msgstr "פתיחה ב-qube זמני"
 
-#: qubes_config/global_config.glade:5823
+#: qubes_config/global_config.glade:6002
 msgid ""
 "This policy governs Qubes OS behavior when using <tt>qvm-open-in-dvm</tt> "
 "with file arguments on the command line and <b>Edit/View in disposable</b> "
@@ -829,7 +850,7 @@ msgstr ""
 "in-dvm</tt> עם קבצים כארגומנטים בשורת הפקודה, וב-<b>Edit/View in "
 "disposable</b> במנהלי קבצים."
 
-#: qubes_config/global_config.glade:5864
+#: qubes_config/global_config.glade:6043
 msgid ""
 "To learn more about the \"Open in VM\" policy and its uses, please see the "
 "<a href=\"https://www.qubes-os.org/doc/\">online documentation</a>."
@@ -837,46 +858,46 @@ msgstr ""
 "מידע נוסף על כללי ההרשאות \"Open in VM\" ועל השימושים בהם זמין ב<a "
 "href=\"https://www.qubes-os.org/doc/\">תיעוד המקוון</a>."
 
-#: qubes_config/global_config.glade:5975 qubes_config/global_config.glade:6491
+#: qubes_config/global_config.glade:6154 qubes_config/global_config.glade:6670
 msgid "Current Default Disposable Template:"
 msgstr "תבנית ברירת המחדל הנוכחית ל-qubes זמניים:"
 
-#: qubes_config/global_config.glade:6002 qubes_config/global_config.glade:6523
+#: qubes_config/global_config.glade:6181 qubes_config/global_config.glade:6702
 msgid "<b>Exceptions:</b>"
 msgstr "<b>חריגות:</b>"
 
-#: qubes_config/global_config.glade:6051 qubes_config/global_config.glade:6589
+#: qubes_config/global_config.glade:6230 qubes_config/global_config.glade:6768
 msgid "<b>DISPOSABLE TARGET</b>"
 msgstr "<b>יעד זמני</b>"
 
-#: qubes_config/global_config.glade:6179 qubes_config/global_config.glade:6717
-#: qubes_config/global_config.glade:7644 qubes_config/global_config.glade:8473
-#: qubes_config/global_config.glade:9136
+#: qubes_config/global_config.glade:6358 qubes_config/global_config.glade:6896
+#: qubes_config/global_config.glade:7823 qubes_config/global_config.glade:8652
+#: qubes_config/global_config.glade:9315
 msgid "<b>View or edit</b> raw policy file for:"
 msgstr "<b>הצגה או עריכה</b> של קובץ כללי ההרשאות הגולמי עבור:"
 
-#: qubes_config/global_config.glade:6192
+#: qubes_config/global_config.glade:6371
 msgid "qubes.OpenInVM"
 msgstr "qubes.OpenInVM"
 
-#: qubes_config/global_config.glade:6237 qubes_config/global_config.glade:6775
-#: qubes_config/global_config.glade:7702 qubes_config/global_config.glade:8531
-#: qubes_config/global_config.glade:9194
+#: qubes_config/global_config.glade:6416 qubes_config/global_config.glade:6954
+#: qubes_config/global_config.glade:7881 qubes_config/global_config.glade:8710
+#: qubes_config/global_config.glade:9373
 msgid "   SAVE   "
 msgstr "   שמירה   "
 
-#: qubes_config/global_config.glade:6256 qubes_config/global_config.glade:6794
-#: qubes_config/global_config.glade:7720 qubes_config/global_config.glade:8213
-#: qubes_config/global_config.glade:8550 qubes_config/global_config.glade:9213
+#: qubes_config/global_config.glade:6435 qubes_config/global_config.glade:6973
+#: qubes_config/global_config.glade:7899 qubes_config/global_config.glade:8392
+#: qubes_config/global_config.glade:8729 qubes_config/global_config.glade:9392
 #: qubes_config/global_config/rule_list_widgets.py:378
 msgid "CANCEL"
 msgstr "ביטול"
 
-#: qubes_config/global_config.glade:6323
+#: qubes_config/global_config.glade:6502
 msgid "Open URL in Disposable"
 msgstr "פתיחת URL ב-qube זמני"
 
-#: qubes_config/global_config.glade:6340
+#: qubes_config/global_config.glade:6519
 msgid ""
 "This policy governs Qubes OS behavior when using <tt>qvm-open-in-dvm</tt> "
 "with URL arguments on the command line."
@@ -884,7 +905,7 @@ msgstr ""
 "כללי ההרשאות האלה קובעים את ההתנהגות של Qubes OS כשמשתמשים ב-<tt>qvm-open-"
 "in-dvm</tt> עם כתובות URL כארגומנטים בשורת הפקודה."
 
-#: qubes_config/global_config.glade:6380
+#: qubes_config/global_config.glade:6559
 msgid ""
 "To learn more about the \"Open URL\" policy and its uses, please see the <a "
 "href=\"https://www.qubes-os.org/doc/how-to-use-disposables/\">online "
@@ -894,19 +915,19 @@ msgstr ""
 "href=\"https://www.qubes-os.org/doc/how-to-use-disposables/\">תיעוד "
 "המקוון</a>."
 
-#: qubes_config/global_config.glade:6730
+#: qubes_config/global_config.glade:6909
 msgid "qubes.OpenURL"
 msgstr "qubes.OpenURL"
 
-#: qubes_config/global_config.glade:6864
+#: qubes_config/global_config.glade:7043
 msgid "Disposables"
 msgstr "‏qubes זמניים"
 
-#: qubes_config/global_config.glade:6915
+#: qubes_config/global_config.glade:7094
 msgid "Clipboard Shortcuts"
 msgstr "קיצורי לוח ההעתקה"
 
-#: qubes_config/global_config.glade:6932
+#: qubes_config/global_config.glade:7111
 msgid ""
 "Qubes OS features a secure \"inter-qube\" or \"global\" clipboard that allows you to copy and paste between qubes while preventing any qube other than your selected target from stealing content from the clipboard. Without such a system, any content copied to the global clipboard, such as a password, would instantly be exposed to every other running qube, including qubes you don't trust. By giving you precise control over exactly which qube receives inter-qube clipboard content, then immediately wiping the inter-qube clipboard afterward, Qubes OS protects the confidentiality of the text being copied.\n"
 "\n"
@@ -920,73 +941,73 @@ msgstr ""
 "\n"
 "<b>הערה:</b> השינויים שלמטה ייכנסו לתוקף רק אחרי הפעלה מחדש של ה-qube."
 
-#: qubes_config/global_config.glade:6960
+#: qubes_config/global_config.glade:7139
 msgid "<b>Copy</b> shortcut: "
 msgstr "קיצור <b>העתקה</b>: "
 
-#: qubes_config/global_config.glade:7002
+#: qubes_config/global_config.glade:7181
 msgid "<b>Paste</b> shortcut: "
 msgstr "קיצור <b>הדבקה</b>: "
 
-#: qubes_config/global_config.glade:7044
+#: qubes_config/global_config.glade:7223
 msgid "<b>Text</b> size limit: "
 msgstr "מגבלת גודל ל<b>טקסט</b>: "
 
-#: qubes_config/global_config.glade:7108
+#: qubes_config/global_config.glade:7287
 msgid "<b>Image</b> size limit: "
 msgstr "מגבלת גודל ל<b>תמונה</b>: "
 
-#: qubes_config/global_config.glade:7179
+#: qubes_config/global_config.glade:7358
 msgid "Clipboard Policy"
 msgstr "כללי הרשאות ללוח ההעתקה"
 
-#: qubes_config/global_config.glade:7196
+#: qubes_config/global_config.glade:7375
 msgid ""
 "Prevent accidental errors when using the inter-qube (global) clipboard."
 msgstr "מניעת טעויות בשימוש בלוח ההעתקה הבין-qubes (הגלובלי)."
 
-#: qubes_config/global_config.glade:7308
+#: qubes_config/global_config.glade:7487
 msgid "<b>Default policy.</b>"
 msgstr "<b>כללי הרשאות ברירת מחדל.</b>"
 
-#: qubes_config/global_config.glade:7325
+#: qubes_config/global_config.glade:7504
 msgid "Allow any qube to copy/paste into any other qube, except dom0."
 msgstr "לאפשר לכל qube להעתיק/להדביק לכל qube אחר, חוץ מ-dom0."
 
-#: qubes_config/global_config.glade:7367
+#: qubes_config/global_config.glade:7546
 msgid "<b>Custom policy.</b>"
 msgstr "<b>כללי הרשאות מותאמים אישית.</b>"
 
-#: qubes_config/global_config.glade:7384
+#: qubes_config/global_config.glade:7563
 msgid "Specify which qubes are allowed to copy/paste into which other qubes."
 msgstr "קביעה אילו qubes מורשים להעתיק/להדביק לאילו qubes אחרים."
 
-#: qubes_config/global_config.glade:7425 qubes_config/global_config.glade:8917
+#: qubes_config/global_config.glade:7604 qubes_config/global_config.glade:9096
 msgid "<b>ORIGIN QUBE</b>"
 msgstr "‏<b>QUBE מקור</b>"
 
-#: qubes_config/global_config.glade:7439 qubes_config/global_config.glade:8087
-#: qubes_config/global_config.glade:8931
+#: qubes_config/global_config.glade:7618 qubes_config/global_config.glade:8266
+#: qubes_config/global_config.glade:9110
 msgid "<b>PERMISSION</b>"
 msgstr "<b>הרשאה</b>"
 
-#: qubes_config/global_config.glade:7453 qubes_config/global_config.glade:8945
+#: qubes_config/global_config.glade:7632 qubes_config/global_config.glade:9124
 msgid "<b>DESTINATION QUBE</b>"
 msgstr "‏<b>QUBE יעד</b>"
 
-#: qubes_config/global_config.glade:7657
+#: qubes_config/global_config.glade:7836
 msgid "qubes.ClipboardPaste"
 msgstr "qubes.ClipboardPaste"
 
-#: qubes_config/global_config.glade:7789
+#: qubes_config/global_config.glade:7968
 msgid "Clipboard"
 msgstr "לוח ההעתקה"
 
-#: qubes_config/global_config.glade:7827 qubes_config/global_config.glade:8620
+#: qubes_config/global_config.glade:8006 qubes_config/global_config.glade:8799
 msgid "Split GPG"
 msgstr "Split GPG"
 
-#: qubes_config/global_config.glade:7844
+#: qubes_config/global_config.glade:8023
 msgid ""
 "This feature protects your PGP keys by \"splitting\" GNU Privacy Guard "
 "(GnuPG or GPG) into two halves: one or more backend \"key\" qubes that "
@@ -1000,55 +1021,55 @@ msgstr ""
 " שיכולים להשתמש במפתחות האלה לפי כללים שאתה קובע. <a "
 "href=\"https://www.qubes-os.org/doc/split-gpg/\">מידע נוסף.</a>"
 
-#: qubes_config/global_config.glade:7957
+#: qubes_config/global_config.glade:8136
 msgid "<b>Disabled.</b>"
 msgstr "<b>מושבת.</b>"
 
-#: qubes_config/global_config.glade:7974
+#: qubes_config/global_config.glade:8153
 msgid "Each instance of GPG in a qube is confined to that qube."
 msgstr "כל מופע של GPG ב-qube מוגבל ל-qube הזה."
 
-#: qubes_config/global_config.glade:8015
+#: qubes_config/global_config.glade:8194
 msgid "<b>Enabled.</b>"
 msgstr "<b>מופעל.</b>"
 
-#: qubes_config/global_config.glade:8032
+#: qubes_config/global_config.glade:8211
 msgid "Split GPG is enabled according to the rules below."
 msgstr "‏Split GPG מופעל לפי הכללים שלמטה."
 
-#: qubes_config/global_config.glade:8073
+#: qubes_config/global_config.glade:8252
 msgid "<b>ACCESS QUBE</b>"
 msgstr "‏<b>QUBE גישה</b>"
 
-#: qubes_config/global_config.glade:8119
+#: qubes_config/global_config.glade:8298
 msgid "<b>KEY QUBE</b>"
 msgstr "‏<b>QUBE מפתח</b>"
 
-#: qubes_config/global_config.glade:8152
+#: qubes_config/global_config.glade:8331
 msgid "No key qubes"
 msgstr "אין qubes מפתח"
 
-#: qubes_config/global_config.glade:8179
+#: qubes_config/global_config.glade:8358
 msgid "Add new key qube:"
 msgstr "הוספת qube מפתח חדש:"
 
-#: qubes_config/global_config.glade:8232
+#: qubes_config/global_config.glade:8411
 msgid "  ADD  "
 msgstr "  הוספה  "
 
-#: qubes_config/global_config.glade:8289
+#: qubes_config/global_config.glade:8468
 msgid "Add New Key Qube"
 msgstr "הוספת qube מפתח חדש"
 
-#: qubes_config/global_config.glade:8486
+#: qubes_config/global_config.glade:8665
 msgid "qubes.Gpg"
 msgstr "qubes.Gpg"
 
-#: qubes_config/global_config.glade:8672
+#: qubes_config/global_config.glade:8851
 msgid "Moving and Copying Files"
 msgstr "העברה והעתקה של קבצים"
 
-#: qubes_config/global_config.glade:8688
+#: qubes_config/global_config.glade:8867
 msgid ""
 "Control access for moving and copying files between qubes using <tt>qvm-"
 "copy</tt>, <tt>qvm-move</tt>, and file manager actions such as <b>Copy/Move "
@@ -1057,11 +1078,11 @@ msgstr ""
 "שליטה בגישה להעברה ולהעתקה של קבצים בין qubes באמצעות <tt>qvm-copy</tt>, "
 "<tt>qvm-move</tt> ופעולות במנהל הקבצים כמו <b>Copy/Move to other qube</b>."
 
-#: qubes_config/global_config.glade:8801
+#: qubes_config/global_config.glade:8980
 msgid "<b>Default policy</b>"
 msgstr "<b>כללי הרשאות ברירת מחדל</b>"
 
-#: qubes_config/global_config.glade:8818
+#: qubes_config/global_config.glade:8997
 msgid ""
 "You will always be asked for permission when copying and moving files "
 "between qubes, except for dom0, which is handled differently. <a "
@@ -1072,27 +1093,27 @@ msgstr ""
 " href=\"https://www.qubes-os.org/doc/how-to-copy-from-dom0/\">מידע על העתקה "
 "אל dom0 וממנו.</a>"
 
-#: qubes_config/global_config.glade:8860
+#: qubes_config/global_config.glade:9039
 msgid "<b>Custom policy</b>"
 msgstr "<b>כללי הרשאות מותאמים אישית</b>"
 
-#: qubes_config/global_config.glade:8877
+#: qubes_config/global_config.glade:9056
 msgid "As specified below:"
 msgstr "כמו שמוגדר למטה:"
 
-#: qubes_config/global_config.glade:9149
+#: qubes_config/global_config.glade:9328
 msgid "qubes.Filecopy"
 msgstr "qubes.Filecopy"
 
-#: qubes_config/global_config.glade:9283
+#: qubes_config/global_config.glade:9462
 msgid "File Access"
 msgstr "גישה לקבצים"
 
-#: qubes_config/global_config.glade:9335
+#: qubes_config/global_config.glade:9514
 msgid "data"
 msgstr "נתונים"
 
-#: qubes_config/global_config.glade:9360
+#: qubes_config/global_config.glade:9539
 msgid ""
 "Copy system information\n"
 "to global clipboard"
@@ -1100,11 +1121,11 @@ msgstr ""
 "העתקת מידע המערכת\n"
 "ללוח ההעתקה הגלובלי"
 
-#: qubes_config/global_config.glade:9379
+#: qubes_config/global_config.glade:9558
 msgid "Device Information"
 msgstr "מידע על המחשב"
 
-#: qubes_config/global_config.glade:9393
+#: qubes_config/global_config.glade:9572
 msgid ""
 "Copy HCL report\n"
 "to global clipboard"
@@ -1112,31 +1133,31 @@ msgstr ""
 "העתקת דוח HCL\n"
 "ללוח ההעתקה הגלובלי"
 
-#: qubes_config/global_config.glade:9413
+#: qubes_config/global_config.glade:9592
 msgid "Qubes OS Security Report"
 msgstr "דוח האבטחה של Qubes OS"
 
-#: qubes_config/global_config.glade:9438
+#: qubes_config/global_config.glade:9617
 msgid "HVM:"
 msgstr "HVM:"
 
-#: qubes_config/global_config.glade:9461
+#: qubes_config/global_config.glade:9640
 msgid "I/O MMU:"
 msgstr "I/O MMU:"
 
-#: qubes_config/global_config.glade:9484
+#: qubes_config/global_config.glade:9663
 msgid "HAP/SLAT:"
 msgstr "HAP/SLAT:"
 
-#: qubes_config/global_config.glade:9496
+#: qubes_config/global_config.glade:9675
 msgid "TPM:"
 msgstr "TPM:"
 
-#: qubes_config/global_config.glade:9508
+#: qubes_config/global_config.glade:9687
 msgid "Remapping:"
 msgstr "מיפוי מחדש:"
 
-#: qubes_config/global_config.glade:9596
+#: qubes_config/global_config.glade:9775
 msgid ""
 "<b>This device is officially certified for your current Qubes OS release.</b>\n"
 "<a href=\"https://www.qubes-os.org/doc/certified-hardware/\">Learn more about Qubes-certified hardware.</a>"
@@ -1144,11 +1165,11 @@ msgstr ""
 "<b>המחשב הזה מאושר רשמית לגרסת Qubes OS הנוכחית שלך.</b>\n"
 "<a href=\"https://www.qubes-os.org/doc/certified-hardware/\">מידע נוסף על חומרה מאושרת ל-Qubes.</a>"
 
-#: qubes_config/global_config.glade:9627
+#: qubes_config/global_config.glade:9806
 msgid "USB keyboards:"
 msgstr "מקלדות USB:"
 
-#: qubes_config/global_config.glade:9639 qubes_config/global_config.glade:9680
+#: qubes_config/global_config.glade:9818 qubes_config/global_config.glade:9859
 msgid ""
 "Granting a USB keyboard unconditional access can be dangerous. You can check"
 " your policy settings on the USB Devices page."
@@ -1156,11 +1177,11 @@ msgstr ""
 "מתן גישה בלתי מוגבלת למקלדת USB עלול להיות מסוכן. אפשר לבדוק את כללי ההרשאות"
 " בעמוד התקני USB."
 
-#: qubes_config/global_config.glade:9668
+#: qubes_config/global_config.glade:9847
 msgid "PV qubes:"
 msgstr "‏qubes מסוג PV:"
 
-#: qubes_config/global_config.glade:9736
+#: qubes_config/global_config.glade:9915
 msgid ""
 "To learn more about the Qubes OS Security Report, please see the <a "
 "href=\"https://www.qubes-os.org/doc/\">online documentation</a>."
@@ -1168,27 +1189,27 @@ msgstr ""
 "מידע נוסף על דוח האבטחה של Qubes OS זמין ב<a href=\"https://www.qubes-"
 "os.org/doc/\">תיעוד המקוון</a>."
 
-#: qubes_config/global_config.glade:9788
+#: qubes_config/global_config.glade:9967
 msgid "This Device"
 msgstr "המחשב הזה"
 
-#: qubes_config/global_config.glade:9836
+#: qubes_config/global_config.glade:10015
 msgid "Global Config"
 msgstr "הגדרות כלליות"
 
-#: qubes_config/global_config.glade:9872
+#: qubes_config/global_config.glade:10051
 msgid "_Apply Changes and Close"
 msgstr "_החלת השינויים וסגירה"
 
-#: qubes_config/global_config.glade:9891
+#: qubes_config/global_config.glade:10070
 msgid "_Apply Changes"
 msgstr "_החלת השינויים"
 
-#: qubes_config/global_config.glade:10077
+#: qubes_config/global_config.glade:10256
 msgid "Select available PCI or block device."
 msgstr "יש לבחור התקן PCI או התקן בלוק זמין."
 
-#: qubes_config/global_config.glade:10145
+#: qubes_config/global_config.glade:10324
 msgid ""
 "Device class:\n"
 "Other description:"
@@ -1196,11 +1217,11 @@ msgstr ""
 "סוג התקן:\n"
 "תיאור אחר:"
 
-#: qubes_config/global_config.glade:10163
+#: qubes_config/global_config.glade:10342
 msgid "Options"
 msgstr "אפשרויות"
 
-#: qubes_config/global_config.glade:10178
+#: qubes_config/global_config.glade:10357
 msgid ""
 "<b>No strict reset</b> and <b>permissive</b> options should only be used in "
 "case of compatibility problems. They can lead to security issues."
@@ -1208,27 +1229,76 @@ msgstr ""
 "יש להשתמש באפשרויות <b>ללא איפוס קפדני</b> ו<b>מתירני</b> רק במקרה של בעיות "
 "תאימות. הן עלולות לגרום לבעיות אבטחה."
 
-#: qubes_config/global_config.glade:10194
+#: qubes_config/global_config.glade:10373
 msgid "No strict reset"
 msgstr "ללא איפוס קפדני"
 
-#: qubes_config/global_config.glade:10211
+#: qubes_config/global_config.glade:10390
 msgid "Permissive"
 msgstr "מתירני"
 
-#: qubes_config/global_config.glade:10228
+#: qubes_config/global_config.glade:10407
 msgid "Read-only"
 msgstr "לקריאה בלבד"
 
-#: qubes_config/global_config.glade:10245
+#: qubes_config/global_config.glade:10424
 msgid ""
 "Require port (device will match only when plugged into the currently used "
 "port)"
 msgstr "דרישת יציאה (ההתקן יתאים רק כשהוא מחובר ליציאה שבשימוש כרגע)"
 
+#: qubes_config/global_config/ansible_handler.py:58
+msgid "Operation in progress"
+msgstr "פעולה מתבצעת"
+
+#: qubes_config/global_config/ansible_handler.py:69
+msgid "Starting..."
+msgstr "מתחיל..."
+
+#: qubes_config/global_config/ansible_handler.py:95
+msgid "Details"
+msgstr "פרטים"
+
+#: qubes_config/global_config/ansible_handler.py:144
+msgid "Success"
+msgstr "הצלחה"
+
+#: qubes_config/global_config/ansible_handler.py:144
+#: qui/devices/backend.py:374 qui/devices/backend.py:413
+msgid "Error"
+msgstr "שגיאה"
+
+#: qubes_config/global_config/ansible_handler.py:153
+msgid "Close"
+msgstr "סגירה"
+
+#: qubes_config/global_config/ansible_handler.py:207
+msgid "Play: {}"
+msgstr "Play: {}"
+
+#: qubes_config/global_config/ansible_handler.py:212
+msgid "Task: {}"
+msgstr "משימה: {}"
+
+#: qubes_config/global_config/ansible_handler.py:217
+msgid "Failed: {}"
+msgstr "נכשל: {}"
+
+#: qubes_config/global_config/ansible_handler.py:222
+msgid "Unreachable: {}"
+msgstr "אין גישה: {}"
+
+#: qubes_config/global_config/ansible_handler.py:227
+msgid "Task complete: {}"
+msgstr "משימה הושלמה: {}"
+
+#: qubes_config/global_config/ansible_handler.py:232
+msgid "Task skipped: {}"
+msgstr "משימה דולגה: {}"
+
 #: qubes_config/global_config/basics_handler.py:244
-#: qubes_config/widgets/gtk_widgets.py:345
-#: qubes_config/widgets/gtk_widgets.py:374
+#: qubes_config/widgets/gtk_widgets.py:338
+#: qubes_config/widgets/gtk_widgets.py:367
 msgid " (default)"
 msgstr " (ברירת מחדל)"
 
@@ -1837,12 +1907,12 @@ msgid "can not"
 msgstr "לא יכול"
 
 #: qubes_config/global_config/policy_rules.py:231
-#: qubes_config/global_config/usb_devices.py:94
+#: qubes_config/global_config/usb_devices.py:100
 msgid "enable"
 msgstr "להפעיל"
 
 #: qubes_config/global_config/policy_rules.py:233
-#: qubes_config/global_config/usb_devices.py:95
+#: qubes_config/global_config/usb_devices.py:101
 msgid "disable"
 msgstr "להשבית"
 
@@ -2128,11 +2198,11 @@ msgstr "שרת proxy לעדכונים של dom0"
 msgid "Update proxy settings"
 msgstr "הגדרות שרת proxy לעדכונים"
 
-#: qubes_config/global_config/usb_devices.py:93
+#: qubes_config/global_config/usb_devices.py:99
 msgid "always ask"
 msgstr "תמיד לשאול"
 
-#: qubes_config/global_config/usb_devices.py:149
+#: qubes_config/global_config/usb_devices.py:155
 msgid ""
 "No USB qubes found: to apply policy to USB input devices, connect your USB "
 "controller to a dedicated USB qube."
@@ -2140,31 +2210,54 @@ msgstr ""
 "לא נמצאו qubes של USB: כדי להחיל כללי הרשאות על התקני קלט USB, יש לחבר את "
 "בקר ה-USB ל-qube USB ייעודי."
 
-#: qubes_config/global_config/usb_devices.py:237
+#: qubes_config/global_config/usb_devices.py:243
 #, python-brace-format
 msgid "{name} input settings"
 msgstr "הגדרות קלט של {name}"
 
-#: qubes_config/global_config/usb_devices.py:385
+#: qubes_config/global_config/usb_devices.py:377
+msgid "Install qubes-ctap"
+msgstr "התקנת qubes-ctap"
+
+#: qubes_config/global_config/usb_devices.py:396
+#: qubes_config/global_config/usb_devices.py:414
+#, python-brace-format
+msgid ""
+"Are you sure you want to install qubes-ctap in the following qube or its template: {qube}? \n"
+" CAUTION: this will cause the qube to be restarted."
+msgstr ""
+"להתקין את qubes-ctap ב-qube הבא או בתבנית שלו: {qube}?\n"
+"זהירות: ה-qube יופעל מחדש."
+
+#: qubes_config/global_config/usb_devices.py:439
 msgid "U2F not enabled in qube"
 msgstr "‏U2F לא מופעל ב-qube"
 
-#: qubes_config/global_config/usb_devices.py:386
+#: qubes_config/global_config/usb_devices.py:440
 msgid "U2F is not enabled in this qube. Do you want to enable it?"
 msgstr "‏U2F לא מופעל ב-qube הזה. להפעיל אותו?"
 
-#: qubes_config/global_config/usb_devices.py:404
+#: qubes_config/global_config/usb_devices.py:465
 msgid ""
 "No USB qubes found. To use U2F Proxy, you have to connect your USB "
 "controller to a qube."
 msgstr ""
 "לא נמצאו qubes של USB. כדי להשתמש ב-U2F Proxy, יש לחבר את בקר ה-USB ל-qube."
 
-#: qubes_config/global_config/usb_devices.py:571
+#: qubes_config/global_config/usb_devices.py:584
+msgid ""
+"The Qubes U2F Proxy service is not installed in selected USB qube {}. If you"
+" wish to use this service, install the <tt>qubes-ctap</tt> package in the "
+"template on which the USB qube is based."
+msgstr ""
+"שירות Qubes U2F Proxy לא מותקן ב-qube ה-USB שנבחר, {}. כדי להשתמש בשירות, יש"
+" להתקין את החבילה <tt>qubes-ctap</tt> בתבנית שעליה מבוסס ה-qube של ה-USB."
+
+#: qubes_config/global_config/usb_devices.py:725
 msgid "Incorrect configuration found"
 msgstr "נמצאה הגדרה שגויה"
 
-#: qubes_config/global_config/usb_devices.py:573
+#: qubes_config/global_config/usb_devices.py:727
 msgid ""
 "U2F is enabled, but not qubes are selected to be used with U2F. This is "
 "equivalent to disabling U2F and will be treated as such."
@@ -2172,29 +2265,29 @@ msgstr ""
 "‏U2F מופעל, אבל לא נבחרו qubes לשימוש עם U2F. זה שקול להשבתת U2F, וכך זה "
 "יטופל."
 
-#: qubes_config/global_config/usb_devices.py:679
+#: qubes_config/global_config/usb_devices.py:856
 msgid "U2F enabled"
 msgstr "‏U2F מופעל"
 
-#: qubes_config/global_config/usb_devices.py:680
+#: qubes_config/global_config/usb_devices.py:857
 msgid "U2F disabled"
 msgstr "‏U2F מושבת"
 
-#: qubes_config/global_config/usb_devices.py:687
+#: qubes_config/global_config/usb_devices.py:864
 msgid "USB qube for U2F Proxy changed"
 msgstr "ה-qube של USB עבור U2F Proxy השתנה"
 
-#: qubes_config/global_config/usb_devices.py:690
+#: qubes_config/global_config/usb_devices.py:870
 msgid "List of qubes with U2F enabled changed"
 msgstr "רשימת ה-qubes שבהם U2F מופעל השתנתה"
 
-#: qubes_config/global_config/usb_devices.py:693
-#: qubes_config/global_config/usb_devices.py:695
-#: qubes_config/global_config/usb_devices.py:697
+#: qubes_config/global_config/usb_devices.py:873
+#: qubes_config/global_config/usb_devices.py:875
+#: qubes_config/global_config/usb_devices.py:880
 msgid "U2F key registration settings changed"
 msgstr "הגדרות רישום מפתחות U2F השתנו"
 
-#: qubes_config/global_config/usb_devices.py:703
+#: qubes_config/global_config/usb_devices.py:886
 msgid "List of qubes with unrestricted U2F key access changed"
 msgstr "רשימת ה-qubes עם גישה בלתי מוגבלת למפתחות U2F השתנתה"
 
@@ -2554,6 +2647,8 @@ msgstr "לא ניתן ליצור את ה-qube"
 
 #: qubes_config/new_qube/new_qube_app.py:349
 #: qubes_config/new_qube/new_qube_app.py:368
+#: qubes_config/new_qube/new_qube_app.py:388
+#: qubes_config/new_qube/new_qube_app.py:397
 #, python-brace-format
 msgid "An error occurred: {error}"
 msgstr "אירעה שגיאה: {error}"
@@ -2570,6 +2665,14 @@ msgstr "ה-qube נוצר"
 #, python-brace-format
 msgid "Qube <b>{name}</b> created successfully!"
 msgstr "ה-qube ‏<b>{name}</b> נוצר בהצלחה!"
+
+#: qubes_config/new_qube/new_qube_app.py:387
+msgid "Could not open qube settings"
+msgstr "לא ניתן לפתוח את הגדרות ה-qube"
+
+#: qubes_config/new_qube/new_qube_app.py:396
+msgid "Could not boot qube from device"
+msgstr "לא ניתן לאתחל את ה-qube מההתקן"
 
 #: qubes_config/new_qube/template_handler.py:350
 #: qubes_config/new_qube/template_handler.py:375
@@ -2760,11 +2863,11 @@ msgstr "<b>שורה {}</b>:"
 msgid "_OK"
 msgstr "_אישור"
 
-#: qubes_config/widgets/gtk_utils.py:44
+#: qubes_config/widgets/gtk_utils.py:44 qubes_config/widgets/gtk_utils.py:50
 msgid "_Yes"
 msgstr "_כן"
 
-#: qubes_config/widgets/gtk_utils.py:45
+#: qubes_config/widgets/gtk_utils.py:45 qubes_config/widgets/gtk_utils.py:51
 msgid "_No"
 msgstr "_לא"
 
@@ -3102,10 +3205,6 @@ msgstr "חיבור התקן"
 msgid "Attaching {} to {}"
 msgstr "מחבר את {} אל {}"
 
-#: qui/devices/backend.py:374 qui/devices/backend.py:413
-msgid "Error"
-msgstr "שגיאה"
-
 #: qui/devices/backend.py:375
 #, python-brace-format
 msgid "Attaching device {0} to {1} failed. Error: {2} - {3}"
@@ -3132,45 +3231,45 @@ msgstr "‏{} נותק מ-{}."
 msgid "Detaching device {0} from {1} failed. Error: {2}"
 msgstr "ניתוק ההתקן {0} מ-{1} נכשל. שגיאה: {2}"
 
-#: qui/devices/device_widget.py:219
+#: qui/devices/device_widget.py:220
 msgid "Qubes Devices"
 msgstr "התקני Qubes"
 
-#: qui/devices/device_widget.py:219
+#: qui/devices/device_widget.py:220
 msgid "View and manage devices."
 msgstr "צפייה בהתקנים וניהול שלהם."
 
-#: qui/devices/device_widget.py:314
+#: qui/devices/device_widget.py:334
 msgid "Device available"
 msgstr "התקן זמין"
 
-#: qui/devices/device_widget.py:315
+#: qui/devices/device_widget.py:335
 msgid "Device {} is available."
 msgstr "ההתקן {} זמין."
 
-#: qui/devices/device_widget.py:352
+#: qui/devices/device_widget.py:372
 msgid "Device removed"
 msgstr "ההתקן הוסר"
 
-#: qui/devices/device_widget.py:353
+#: qui/devices/device_widget.py:373
 msgid "Device {} has been removed."
 msgstr "ההתקן {} הוסר."
 
-#: qui/devices/device_widget.py:711
+#: qui/devices/device_widget.py:731
 msgid "Microphone not attached"
 msgstr "המיקרופון לא מחובר"
 
-#: qui/devices/device_widget.py:714
+#: qui/devices/device_widget.py:734
 msgid ""
 "Qube <b>{}</b> tried to record audio, but the microphone is not attached to "
 "it."
 msgstr "ה-qube ‏<b>{}</b> ניסה להקליט שמע, אבל המיקרופון לא מחובר אליו."
 
-#: qui/devices/device_widget.py:721
+#: qui/devices/device_widget.py:741
 msgid "Attach microphone"
 msgstr "חיבור מיקרופון"
 
-#: qui/devices/device_widget.py:727
+#: qui/devices/device_widget.py:747
 msgid "Attach microphone and camera"
 msgstr "חיבור מיקרופון ומצלמה"
 
@@ -3210,23 +3309,23 @@ msgstr "שגיאה בגישה לנתוני המאגר"
 msgid "Open qube settings"
 msgstr "פתיחת הגדרות ה-qube"
 
-#: qui/tray/disk_space.py:393
+#: qui/tray/disk_space.py:394
 msgid "Disk usage warning!"
 msgstr "אזהרת שימוש בדיסק!"
 
-#: qui/tray/disk_space.py:394
+#: qui/tray/disk_space.py:395
 msgid "You are running out of disk space."
 msgstr "שטח הדיסק עומד להיגמר."
 
-#: qui/tray/disk_space.py:413
+#: qui/tray/disk_space.py:414
 msgid "Qube usage warning"
 msgstr "אזהרת שימוש ב-qube"
 
-#: qui/tray/disk_space.py:414
+#: qui/tray/disk_space.py:415
 msgid "Qube {} is running out of storage space."
 msgstr "שטח האחסון של ה-qube {} עומד להיגמר."
 
-#: qui/tray/disk_space.py:426
+#: qui/tray/disk_space.py:427
 msgid ""
 "<b>Qubes Disk Space Monitor</b>\n"
 "\n"
@@ -3236,7 +3335,7 @@ msgstr ""
 "\n"
 "אזהרה!"
 
-#: qui/tray/disk_space.py:428
+#: qui/tray/disk_space.py:429
 msgid ""
 "\n"
 "You are running out of disk space.\n"
@@ -3244,7 +3343,7 @@ msgstr ""
 "\n"
 "שטח הדיסק עומד להיגמר.\n"
 
-#: qui/tray/disk_space.py:433
+#: qui/tray/disk_space.py:434
 msgid ""
 "\n"
 "The following qubes are running out of space: "
@@ -3252,7 +3351,7 @@ msgstr ""
 "\n"
 "שטח האחסון עומד להיגמר ב-qubes הבאים: "
 
-#: qui/tray/disk_space.py:439
+#: qui/tray/disk_space.py:440
 msgid ""
 "<b>Qubes Disk Space Monitor</b>\n"
 "View free disk space."
@@ -3260,15 +3359,15 @@ msgstr ""
 "<b>ניטור שטח הדיסק של Qubes</b>\n"
 "צפייה בשטח הפנוי בדיסק."
 
-#: qui/tray/disk_space.py:468
+#: qui/tray/disk_space.py:469
 msgid "Qubes warnings"
 msgstr "אזהרות Qubes"
 
-#: qui/tray/disk_space.py:490
+#: qui/tray/disk_space.py:491
 msgid "<b>{}</b>"
 msgstr "<b>{}</b>"
 
-#: qui/tray/disk_space.py:501
+#: qui/tray/disk_space.py:502
 msgid "<b>Total disk usage</b>"
 msgstr "<b>שימוש כולל בדיסק</b>"
 
@@ -3794,3 +3893,6 @@ msgstr "‏ {} יופעל מחדש מעצמו."
 #: qui/utils.py:81
 msgid "Houston, we have a problem..."
 msgstr "יוסטון, יש לנו בעיה..."
+
+#~ msgid "U2F devices"
+#~ msgstr "התקני U2F"

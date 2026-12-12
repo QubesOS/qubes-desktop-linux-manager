@@ -374,7 +374,7 @@ ctap.ClientPin * @anyvm @anyvm deny
 
         self.install_u2f_handler = AnsibleHandler(
             ANSIBLE_PATH,
-            "Install qubes-ctap",
+            _("Install qubes-ctap"),
             self.install_u2f_button.get_toplevel(),
             self._initialize_data,
         )
@@ -580,11 +580,12 @@ ctap.ClientPin * @anyvm @anyvm deny
 
         if usb_qube and usb_qube not in self.usb_qubes_with_u2f:
             self.disable_u2f(
-                "The Qubes U2F Proxy service is not installed in selected USB qube {}. "
-                "If you wish to use this service, install the <tt>qubes-ctap</tt> "
-                "package in the template on which the USB qube is based.".format(
-                    usb_qube
-                )
+                _(
+                    "The Qubes U2F Proxy service is not installed in selected USB "
+                    "qube {}. If you wish to use this service, install the "
+                    "<tt>qubes-ctap</tt> package in the template on which the USB "
+                    "qube is based."
+                ).format(usb_qube)
             )
             self.initial_enable_state = False
 
