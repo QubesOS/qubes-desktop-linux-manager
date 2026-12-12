@@ -448,3 +448,36 @@ def test_restart_button_after_failed_update(
     assert sut.update_details.restart_button.get_visible()
     sut.update_details.restart_button.clicked()
     restart_update.assert_called_once_with(failed_row)
+
+
+# run idle callbacks right away
+@patch("gi.repository.GLib.idle_add", lambda func, *args: func(*args))
+def test_handle_err_line_progress_values(
+    real_builder,
+    mock_next_button,
+    mock_cancel_button,
+    mock_label,
+    updateable_vms_list,
+):
+    sut = ProgressPage(
+        real_builder,
+        Mock(),
+        mock_label,
+        mock_next_button,
+        mock_cancel_button,
+        Mock(),
+    )
+    rows = {row.name: row for row in updateable_vms_list}
+    row = updateable_vms_list[0]
+    for info, expected in (
+        ("42.7", 42),
+        ("nan", 42),
+        ("inf", 42),
+        ("-Infinity", 42),
+        ("1e999", 42),
+        ("garbage", 42),
+        ("250", 100),
+        ("-3", 0),
+    ):
+        sut.handle_err_line(f"{row.name} updating {info}\n".encode(), rows)
+        assert row.get_update_progress() == expected
