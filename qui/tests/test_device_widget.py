@@ -8,6 +8,11 @@ from unittest import mock
 import pytest
 
 from qui.devices.device_widget import DevicesTray, Gio, GLib, MIC_ID
+from qui.devices.actionable_widgets import (
+    DetachWithWidget,
+    DeviceHeaderWidget,
+    MainDeviceWidget,
+)
 
 
 @pytest.fixture
@@ -111,3 +116,45 @@ def test_attach_mic_no_mic(tray):
     tray.qapp.domains = mock.MagicMock()
     DevicesTray.do_attach_mic(tray, None, GLib.Variant.new_string("work"))
     tray.qapp.domains.__getitem__.assert_not_called()
+
+
+def _fake_device(name, parent="", aux_names=()):
+    dev = mock.MagicMock()
+    dev.name = name
+    dev.parent = parent
+    dev.device_icon = "usb"
+    dev.device_class = "usb"
+    dev.connection_timestamp = None
+    dev.attachments = set()
+    dev.assignments = set()
+    dev.backend_domain = mock.MagicMock()
+    dev.backend_domain.name = "sys-usb"
+    dev.backend_domain.icon_name = "appvm-red"
+    dev.port = "sys-usb:1-1"
+    dev.devices_to_attach_with_me = [mock.MagicMock(name=n) for n in aux_names]
+    for aux, aux_name in zip(dev.devices_to_attach_with_me, aux_names):
+        aux.name = aux_name
+    return dev
+
+
+def test_device_markup_escaping():
+    """Untrusted USB device names with Pango markup render as plain text."""
+    payload = '<span foreground="red"><b>Fake</b></span> & USB'
+    parent_payload = "<b>Hub</b> & Co"
+    aux_payload = "<i>Aux</i> & Cam"
+    dev = _fake_device(payload, parent=parent_payload, aux_names=(aux_payload,))
+    fake_vm = mock.MagicMock()
+    fake_vm.name = "work"
+
+    main_w = MainDeviceWidget(dev, variant="dark")
+    assert main_w.device_label.get_text() == payload
+
+    header_w = DeviceHeaderWidget(dev, variant="dark")
+    assert header_w.device_label.get_text() == payload
+    child_texts = [
+        w.get_text() for w in header_w.get_children() if hasattr(w, "get_text")
+    ]
+    assert f"This device is a child of {parent_payload}" in child_texts
+
+    detach_w = DetachWithWidget(fake_vm, dev, variant="dark")
+    assert detach_w.text_label.get_text() == f"Detach from work with {aux_payload}"

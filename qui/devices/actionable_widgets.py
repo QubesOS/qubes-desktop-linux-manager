@@ -283,7 +283,10 @@ class DetachWithWidget(ActionableWidget, SimpleActionWidget):
 
     def __init__(self, vm: backend.VM, device: backend.Device, variant: str = "dark"):
         second_device_names = ", ".join(
-            [dev.name for dev in device.devices_to_attach_with_me]
+            [
+                GLib.markup_escape_text(dev.name)
+                for dev in device.devices_to_attach_with_me
+            ]
         )
         super().__init__(
             "detach",
@@ -531,7 +534,7 @@ class DeviceHeaderWidget(Gtk.Box, ActionableWidget):
         a button to rename the device."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.device_label = Gtk.Label()
-        self.device_label.set_markup(device.name)
+        self.device_label.set_markup(GLib.markup_escape_text(device.name))
         self.device_label.get_style_context().add_class("device_name")
         self.device_label.set_xalign(Gtk.Align.CENTER)
         self.device_label.set_halign(Gtk.Align.CENTER)
@@ -546,7 +549,9 @@ class DeviceHeaderWidget(Gtk.Box, ActionableWidget):
             parent_label = Gtk.Label()
             parent_label.set_halign(Gtk.Align.CENTER)
             parent_label.set_markup(
-                "This device is a child of <b>" + str(device.parent) + "</b>"
+                "This device is a child of <b>"
+                + GLib.markup_escape_text(str(device.parent))
+                + "</b>"
             )
             self.add(parent_label)
 
@@ -597,7 +602,7 @@ class MainDeviceWidget(ActionableWidget, Gtk.Grid):
 
         self.device_label = Gtk.Label(xalign=0)
 
-        label_markup = device.name
+        label_markup = GLib.markup_escape_text(device.name)
         if (
             device.connection_timestamp
             and int(time.monotonic() - device.connection_timestamp) < 120
