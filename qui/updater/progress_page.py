@@ -37,6 +37,7 @@ from locale import gettext as l
 from qubes_config.widgets.gtk_utils import (
     copy_to_global_clipboard,
     load_icon_at_gtk_size,
+    show_error,
 )
 from qui.updater.updater_settings import Settings
 from qui.updater.utils import UpdateStatus, RowWrapper
@@ -414,7 +415,20 @@ class QubeUpdateDetails:
         if not text:
             return
 
-        copy_to_global_clipboard(text)
+        try:
+            copy_to_global_clipboard(text)
+        except ValueError as ex:
+            show_error(
+                self.copy_button.get_toplevel(),
+                l("Failed to copy to Global Clipboard"),
+                str(ex),
+            )
+        except OSError:
+            show_error(
+                self.copy_button.get_toplevel(),
+                l("Failed to copy to Global Clipboard"),
+                l("An error occurred while trying to access Global Clipboard"),
+            )
 
     def restart(self, _emitter):
         if self.active_row is not None and self.restart_callback is not None:

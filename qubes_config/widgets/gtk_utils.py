@@ -23,6 +23,7 @@ import asyncio
 import contextlib
 import importlib.resources
 import os
+import time
 
 import fcntl
 
@@ -48,8 +49,13 @@ RESPONSES_YES_NO_CANCEL = {
 
 APPVIEWER_LOCK = "/var/run/qubes/appviewer.lock"
 DATA = "/var/run/qubes/qubes-clipboard.bin"
+DATA_IMAGE = "/var/run/qubes/qubes-clipboard.bin.image"
+METADATA = "/var/run/qubes/qubes-clipboard.bin.metadata"
 FROM = "/var/run/qubes/qubes-clipboard.bin.source"
 XEVENT = "/var/run/qubes/qubes-clipboard.bin.xevent"
+
+MAX_CLIPBOARD_BUFFER_SIZE = 256000
+CLIPBOARD_PROTOCOL_VERSION = 0x00010009
 
 
 # Icon of a qube whose own icon cannot be read
@@ -314,24 +320,68 @@ def is_theme_light(widget):
 @contextlib.contextmanager
 def appviewer_lock():
     """Used for purposes of copying to Qubes Global Clipboard"""
-    fd = os.open(APPVIEWER_LOCK, os.O_RDWR | os.O_CREAT, 0o0666)
+    old_umask = os.umask(0o007)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
+        fd = os.open(APPVIEWER_LOCK, os.O_RDWR | os.O_CREAT, 0o0660)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
     finally:
-        fcntl.flock(fd, fcntl.LOCK_UN)
-        os.close(fd)
+        os.umask(old_umask)
 
 
 def copy_to_global_clipboard(text: str):
     """Copy provided text to global clipboard"""
+    if not text:
+        raise ValueError(_("Global Clipboard text cannot be empty"))
+    data = text.encode("utf-8")
+    if len(data) > MAX_CLIPBOARD_BUFFER_SIZE:
+        raise ValueError(
+            _("Selected text is too big for Global Clipboard (maximum 256 KB)")
+        )
     with appviewer_lock():
-        with open(DATA, "w", encoding="utf-8") as contents:
-            contents.write(text)
+        # Matches Xorg GetTimeInMillis() (uint32 CLOCK_MONOTONIC ms).
+        xevent_time = int(time.monotonic() * 1000) & 0xFFFFFFFF
+        with open(DATA, "wb") as contents:
+            contents.write(data)
+        try:
+            os.truncate(DATA_IMAGE, 0)
+        except FileNotFoundError:
+            pass
+        with open(XEVENT, "w", encoding="ascii") as timestamp:
+            timestamp.write(f"{xevent_time}\n")
+        # qubes-guid reads the time of the last clipboard operation and the
+        # data type from this file, so it has to describe this copy
+        fields = {
+            "xevent_timestamp": xevent_time,
+            "successful": 1,
+            "copy_action": 1,
+            "paste_action": 0,
+            "malformed_request": 0,
+            "oversized_request": 0,
+            "cleared": 0,
+            "qrexec_clipboard": 0,
+            "sent_size": len(data),
+            "buffer_size": MAX_CLIPBOARD_BUFFER_SIZE,
+            "data_type": 0,
+            "image_width": 0,
+            "image_height": 0,
+            "protocol_version_xside": CLIPBOARD_PROTOCOL_VERSION,
+            "protocol_version_vmside": CLIPBOARD_PROTOCOL_VERSION,
+        }
+        lines = ['"vmname":"dom0"']
+        lines += [f'"{key}":{value}' for key, value in fields.items()]
+        with open(METADATA, "w", encoding="ascii") as metadata:
+            metadata.write("{\n" + ",\n".join(lines) + "\n}\n")
+        # Write .source last in place: qui-clipboard watches its inode for
+        # IN_CLOSE_WRITE and stops on IN_MOVE_SELF.
         with open(FROM, "w", encoding="ascii") as source:
             source.write("dom0")
-        with open(XEVENT, "w", encoding="ascii") as timestamp:
-            timestamp.write(str(Gtk.get_current_event_time()))
 
 
 def resize_window_to_reasonable(window: Gtk.Window, min_width: int = 1100):
