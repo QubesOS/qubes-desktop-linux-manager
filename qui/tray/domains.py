@@ -711,6 +711,24 @@ class QubesManagerItem(Gtk.MenuItem):
         await asyncio.create_subprocess_exec("qubes-qube-manager")
 
 
+def memory_used_percent(kwargs):
+    """Memory a qube uses, in percent of the memory it can use, from the
+    arguments of a vm-stats event; None if the qube does not report it"""
+    try:
+        usable = int(kwargs["memory_assigned_usable"])
+        used = int(kwargs["memory_with_swap_used"])
+    except (KeyError, ValueError):
+        return None
+    if "swap_used" in kwargs:
+        used -= int(kwargs["swap_used"])
+    elif used == usable:
+        # without meminfo from the qube, dom0 sends the usable memory
+        return None
+    if usable <= 0:
+        return None
+    return round(used / usable * 100)
+
+
 class MemorySummaryItem(Gtk.MenuItem):
     """Free memory of the system.
 
@@ -907,8 +925,8 @@ class DomainMenuItem(Gtk.MenuItem):
 
         self._set_submenu(state)
 
-    def update_stats(self, memory_kb, cpu_usage):
-        self.memory.update_state(int(memory_kb))
+    def update_stats(self, memory_kb, cpu_usage, used_percent=None):
+        self.memory.update_state(int(memory_kb), used_percent=used_percent)
         self.cpu.update_state(int(cpu_usage))
 
     def set_label_icon(self):
@@ -1309,7 +1327,9 @@ class DomainTray(Gtk.Application):
     def update_stats(self, vm, _event, **kwargs):
         if vm not in self.menu_items:
             return
-        self.menu_items[vm].update_stats(kwargs["memory_kb"], kwargs["cpu_usage"])
+        self.menu_items[vm].update_stats(
+            kwargs["memory_kb"], kwargs["cpu_usage"], memory_used_percent(kwargs)
+        )
 
     def update_memory_summary(self, _name=None, _data=None):
         self.memory_summary.update_state(

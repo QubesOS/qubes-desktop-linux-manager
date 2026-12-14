@@ -199,7 +199,7 @@ def send_round(widget, available="8192000"):
 
 
 def test_memory_summary_hidden_without_new_stats(widget_factory, caplog):
-    """Older dom0: no summary, per-qube RAM as before."""
+    """Older dom0: no summary, per-qube RAM as before and no RAM%."""
     widget = widget_factory()
     assert not widget.memory_summary.get_visible()
     send_stats(widget, "dom0", 4096000)
@@ -208,6 +208,7 @@ def test_memory_summary_hidden_without_new_stats(widget_factory, caplog):
     assert not global_property_calls(widget)
     item = widget.menu_items[widget.qapp.domains["untrusted"]]
     assert item.memory.mem_label.get_text() == "400 MiB"
+    assert item.memory.percent_label.get_text() == "-"
     assert not caplog.records
 
 
@@ -289,3 +290,32 @@ def test_memory_summary_drops_stopped_qube(widget_factory):
     assert "Assigned to running qubes: <b>4001 MiB</b>" in (
         widget.memory_summary.get_tooltip_markup()
     )
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        ({"memory_assigned_usable": "1000", "memory_with_swap_used": "600",
+          "swap_used": "100"}, 50),
+        # meminfo but no swapinfo (older agent)
+        ({"memory_assigned_usable": "1000", "memory_with_swap_used": "600"}, 60),
+        # no meminfo: dom0 sends the usable memory
+        ({"memory_assigned_usable": "1000", "memory_with_swap_used": "1000"}, None),
+        # older dom0
+        ({"memory_kb": "1000"}, None),
+        ({"memory_assigned_usable": "0", "memory_with_swap_used": "600",
+          "swap_used": "0"}, None),
+    ],
+)  # fmt: skip
+def test_memory_used_percent(kwargs, expected):
+    """Used memory in percent of the usable memory, when the qube reports it."""
+    assert domains_widget.memory_used_percent(kwargs) == expected
+
+
+def test_memory_used_percent_column(widget_factory):
+    """The per-qube RAM% column shows the used part of the usable memory."""
+    widget = widget_factory()
+    send_round(widget)
+    item = widget.menu_items[widget.qapp.domains["untrusted"]]
+    assert item.memory.mem_label.get_text() == "1000 MiB"
+    assert item.memory.percent_label.get_text() == "50%"
