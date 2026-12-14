@@ -21,6 +21,7 @@ from qubesadmin import exc
 
 import qui.decorators
 import qui.utils
+from .oom import OomMonitor
 
 gi.require_version("Gtk", "3.0")  # isort:skip
 from gi.repository import Gdk, Gio, Gtk, GLib, GdkPixbuf  # isort:skip
@@ -728,6 +729,9 @@ class DomainMenuItem(Gtk.MenuItem):
             getattr(self.vm, "klass", None) == "AdminVM"
             or self.vm.name == self.app.qapp.local_name
         )
+        self.oom_monitor = None
+        if vm and not self.this_vm and self.app.qapp.local_name == "dom0":
+            self.oom_monitor = OomMonitor(f"/var/log/xen/console/guest-{vm.name}.log")
         self.icon_cache = icon_cache
         self.shutdown_failed = False
         self.decorator = qui.decorators.DomainDecorator(vm)
@@ -1256,6 +1260,10 @@ class DomainTray(Gtk.Application):
             # it's a fragile DispVM
             state = "NA"
 
+        # A boot panic may occur before the first stats event.
+        if event in ("domain-start-failed", "domain-shutdown"):
+            self.check_oom(item)
+
         if event == "domain-shutdown-failed":
             item.shutdown_failed = True
         elif event in ("domain-start", "domain-pre-start", "domain-shutdown"):
@@ -1278,10 +1286,23 @@ class DomainTray(Gtk.Application):
         if event == "domain-shutdown":
             item.hide()
 
+    def check_oom(self, item):
+        if item.oom_monitor is None or not item.oom_monitor.check():
+            return
+        notification = Gio.Notification.new(_("Qube Status: {}").format(item.vm.name))
+        notification.set_body(
+            _("Qube {} reports that it ran out of memory.").format(item.vm.name)
+        )
+        notification.set_icon(Gio.ThemedIcon.new("dialog-warning"))
+        notification.set_priority(Gio.NotificationPriority.HIGH)
+        self.send_notification("oom-" + item.vm.name, notification)
+
     def update_stats(self, vm, _event, **kwargs):
         if vm not in self.menu_items:
             return
-        self.menu_items[vm].update_stats(kwargs["memory_kb"], kwargs["cpu_usage"])
+        item = self.menu_items[vm]
+        item.update_stats(kwargs["memory_kb"], kwargs["cpu_usage"])
+        self.check_oom(item)
 
     def initialize_menu(self):
         self.tray_menu.add(DomainMenuItem(None, self, self.icon_cache))
