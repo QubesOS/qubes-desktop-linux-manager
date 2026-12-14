@@ -5,7 +5,7 @@
 import pytest
 
 import qui.tray.domains as domains_widget
-from qubesadmin.tests.mock_app import MockDispatcher, MockQube, MockQubes
+from qubesadmin.tests.mock_app import MockDispatcher, MockQube, MockQubes, Property
 
 
 @pytest.fixture
@@ -140,3 +140,152 @@ def test_disconnect_guivm_reset_handler(widget_factory):
     assert not widget.dispatcher.handlers.get("property-reset:guivm")
     # Restore the registrations so fixture cleanup can disconnect them normally.
     widget.register_events()
+
+
+def global_property_calls(widget):
+    return [
+        call
+        for call in widget.qapp.actual_calls
+        if call[1] in ("admin.property.Get", "admin.property.GetAll")
+    ]
+
+
+def set_maxmem(widget, response=None, value="16000"):
+    """Make the global maxmem property available, or answer its requests
+    with *response*"""
+    qapp = widget.qapp
+    if response is None:
+        qapp._global_properties["maxmem"] = Property(value, "int", True)
+        qapp.update_global_properties()
+    else:
+        qapp.expected_calls[("dom0", "admin.property.GetAll", None, None)] = response
+        qapp.expected_calls[("dom0", "admin.property.Get", "maxmem", None)] = response
+
+
+def send_stats(
+    widget, vm_name, memory_kb, assigned_total=None, used=None, swap=None, **kwargs
+):
+    """Send a vm-stats event, without the new memory keys if
+    *assigned_total* is None (like an older dom0 does). *used* defaults to
+    *memory_kb* (a qube that does not report its memory)."""
+    kwargs.update(memory_kb=memory_kb, cpu_usage=1)
+    if assigned_total is not None:
+        kwargs.update(
+            memory_assigned_total=assigned_total,
+            memory_assigned_usable=memory_kb,
+            memory_with_swap_used=memory_kb if used is None else used,
+            cpu_time=1000,
+            online_vcpus=2,
+        )
+        if swap is not None:
+            kwargs["swap_used"] = swap
+    widget.stats_dispatcher.handle(vm_name, "vm-stats", **kwargs)
+
+
+def send_round(widget, available="8192000"):
+    """Stats of dom0 (with free memory) and untrusted"""
+    send_stats(
+        widget,
+        "dom0",
+        4096000,
+        assigned_total=4097024,
+        used=1024000,
+        swap=0,
+        memory_available=available,
+    )
+    send_stats(
+        widget, "untrusted", 1024000, assigned_total=1025024, used=512000, swap=0
+    )
+
+
+def test_memory_summary_hidden_without_new_stats(widget_factory, caplog):
+    """Older dom0: no summary, per-qube RAM as before."""
+    widget = widget_factory()
+    assert not widget.memory_summary.get_visible()
+    send_stats(widget, "dom0", 4096000)
+    send_stats(widget, "untrusted", 409600)
+    assert not widget.memory_summary.get_visible()
+    assert not global_property_calls(widget)
+    item = widget.menu_items[widget.qapp.domains["untrusted"]]
+    assert item.memory.mem_label.get_text() == "400 MiB"
+    assert not caplog.records
+
+
+def test_memory_summary_hidden_without_memory_available(widget_factory):
+    """dom0 without memory_available: no summary."""
+    widget = widget_factory()
+    set_maxmem(widget)
+    send_stats(widget, "dom0", 4096000, assigned_total=4097024)
+    assert not widget.memory_summary.get_visible()
+
+
+def test_memory_summary(widget_factory, caplog):
+    """Free memory in MiB and percent of the system memory, totals in the tooltip."""
+    widget = widget_factory()
+    set_maxmem(widget)
+    send_round(widget)
+    summary = widget.memory_summary
+    assert summary.get_visible()
+    assert summary.memory_label.get_text() == "8000 MiB (50%)"
+    tooltip = summary.get_tooltip_markup()
+    assert "Free memory: <b>8000 MiB</b>" in tooltip
+    assert "Assigned to running qubes: <b>5002 MiB</b>" in tooltip
+    assert "Used by running qubes: <b>1500 MiB</b>" in tooltip
+    assert "Total system memory: <b>16000 MiB</b>" in tooltip
+
+    send_round(widget, available="4096000")
+    assert summary.memory_label.get_text() == "4000 MiB (25%)"
+    # the summary keeps its own visibility when the menu is shown again
+    widget.tray_menu.show_all()
+    assert summary.get_visible()
+    assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        b"",  # calls denied by policy
+        None,  # no global maxmem property
+    ],
+    ids=["denied", "missing"],
+)
+def test_memory_summary_without_maxmem(widget_factory, response, caplog):
+    """Without the system memory, only the free MiB are shown."""
+    widget = widget_factory()
+    if response is not None:
+        set_maxmem(widget, response)
+    else:
+        widget.qapp.update_global_properties()
+    send_round(widget)
+    summary = widget.memory_summary
+    assert summary.get_visible()
+    assert summary.memory_label.get_text() == "8000 MiB"
+    assert "Total system memory" not in summary.get_tooltip_markup()
+    assert not caplog.records
+
+
+def test_memory_summary_position(widget_factory):
+    """The summary is after the qubes, before the separator."""
+    widget = widget_factory()
+    set_maxmem(widget)
+    send_round(widget)
+    children = widget.tray_menu.get_children()
+    position = children.index(widget.memory_summary)
+    assert all(hasattr(child, "vm") for child in children[:position])
+    assert isinstance(children[position + 1], domains_widget.Gtk.SeparatorMenuItem)
+
+
+def test_memory_summary_drops_stopped_qube(widget_factory):
+    """A stopped qube no longer counts, and its late stats are ignored."""
+    widget = widget_factory()
+    set_maxmem(widget)
+    send_round(widget)
+    widget.dispatcher.handle("untrusted", "domain-stopped")
+    assert "Assigned to running qubes: <b>4001 MiB</b>" in (
+        widget.memory_summary.get_tooltip_markup()
+    )
+    send_stats(widget, "untrusted", 1024000, assigned_total=1025024)
+    send_stats(widget, "dom0", 4096000, assigned_total=4097024, memory_available="1")
+    assert "Assigned to running qubes: <b>4001 MiB</b>" in (
+        widget.memory_summary.get_tooltip_markup()
+    )

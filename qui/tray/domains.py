@@ -17,6 +17,7 @@ import abc
 import gi  # isort:skip
 import qubesadmin
 import qubesadmin.events
+import qubesadmin.stats
 from qubesadmin import exc
 
 import qui.decorators
@@ -710,6 +711,67 @@ class QubesManagerItem(Gtk.MenuItem):
         await asyncio.create_subprocess_exec("qubes-qube-manager")
 
 
+class MemorySummaryItem(Gtk.MenuItem):
+    """Free memory of the system.
+
+    Hidden until dom0 sends ``memory_available`` in its stats."""
+
+    def __init__(self):
+        super().__init__()
+        self.set_reserve_indicator(True)  # align with submenu triangles
+
+        hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+
+        # Same left offset as the icon of DomainMenuItem
+        placeholder = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        placeholder.set_size_request(16, 0)
+        hbox.pack_start(placeholder, False, True, 6)
+
+        name_label = Gtk.Label(xalign=0)
+        name_label.set_markup(_("<b>Free memory</b>"))
+        hbox.pack_start(name_label, True, True, 0)
+
+        self.memory_label = Gtk.Label(xalign=1)
+        hbox.pack_start(self.memory_label, False, True, 0)
+        self.add(hbox)
+
+        hbox.show_all()
+        # visibility is managed by update_state(), not by show_all() on menu
+        self.set_no_show_all(True)
+        self.hide()
+
+    def update_state(self, totals, total_kb=None):
+        """Show the free memory of *totals* (a
+        ``qubesadmin.stats.MemoryTotals``), compared to *total_kb* KiB of
+        system memory if known."""
+        if totals.available is None:
+            self.hide()
+            return
+        free = int(totals.available / 1024)
+        tooltip = _(
+            "Free memory: <b>{free} MiB</b>\n"
+            "Assigned to running qubes: <b>{assigned} MiB</b>\n"
+            "Used by running qubes: <b>{used} MiB</b>"
+        ).format(
+            free=free,
+            assigned=int(totals.assigned / 1024),
+            used=int(totals.used / 1024),
+        )
+        if total_kb:
+            # pylint: disable=consider-using-f-string
+            self.memory_label.set_markup(
+                "{} MiB ({:.0%})".format(free, min(totals.available / total_kb, 1))
+            )
+            tooltip += _("\nTotal system memory: <b>{total} MiB</b>").format(
+                total=int(total_kb / 1024)
+            )
+        else:
+            self.memory_label.set_markup(f"{free} MiB")
+        self.set_tooltip_markup(tooltip)
+        self.queue_draw()
+        self.show()
+
+
 class DomainMenuItem(Gtk.MenuItem):
     def __init__(self, vm, app, icon_cache, state=None):
         super().__init__()
@@ -888,6 +950,12 @@ class DomainTray(Gtk.Application):
 
         self.menu_items = {}
 
+        self.stats_monitor = qubesadmin.stats.StatsMonitor(
+            qapp, dispatcher, stats_dispatcher
+        )
+        self.stats_monitor.listeners.append(self.update_memory_summary)
+        self.memory_summary = MemorySummaryItem()
+
         self.unpause_all_action = Gio.SimpleAction.new("do-unpause-all", None)
         self.unpause_all_action.connect("activate", self.do_unpause_all)
         self.add_action(self.unpause_all_action)
@@ -971,6 +1039,7 @@ class DomainTray(Gtk.Application):
         )
 
         self.stats_dispatcher.add_handler("vm-stats", self.update_stats)
+        self.stats_monitor.register_events()
 
     def debug_change(self, vm, *_args, **_kwargs):
         if vm == self.qapp.local_name:
@@ -1242,6 +1311,11 @@ class DomainTray(Gtk.Application):
             return
         self.menu_items[vm].update_stats(kwargs["memory_kb"], kwargs["cpu_usage"])
 
+    def update_memory_summary(self, _name=None, _data=None):
+        self.memory_summary.update_state(
+            self.stats_monitor.totals(), self.stats_monitor.host_memory_max
+        )
+
     def initialize_menu(self):
         self.tray_menu.add(DomainMenuItem(None, self, self.icon_cache))
 
@@ -1262,6 +1336,9 @@ class DomainTray(Gtk.Application):
                     item.hide()
             except exc.QubesPropertyAccessError:
                 item.hide()
+
+        # Memory summary, shown once stats are received
+        self.tray_menu.add(self.memory_summary)
 
         # Separator
         separator = Gtk.SeparatorMenuItem()
@@ -1353,6 +1430,7 @@ class DomainTray(Gtk.Application):
         )
 
         self.stats_dispatcher.remove_handler("vm-stats", self.update_stats)
+        self.stats_monitor.unregister_events()
 
     @property
     def shift_pressed(self):
