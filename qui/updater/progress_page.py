@@ -107,6 +107,7 @@ class ProgressPage:
 
         self.progress_list: Gtk.TreeView = self.builder.get_object("progress_list")
         self.selection: Gtk.TreeSelection = self.progress_list.get_selection()
+        self.selection.connect("changed", self.selection_changed)
         self.progress_list.connect("row-activated", self.row_selected)
         progress_column: Gtk.TreeViewColumn = self.builder.get_object("progress_column")
         renderer = CellRendererProgressWithResult()
@@ -340,13 +341,15 @@ class ProgressPage:
         self.next_button.set_label(l("_Next"))
         self.cancel_button.hide()
 
-    def row_selected(self, _emitter, path, _col):
-        """Handle clicking on a row to show more info.
+    def selection_changed(self, selection):
+        """Update details pane when the selected row changes."""
+        model, tree_iter = selection.get_selected()
+        row = model[tree_iter][0] if tree_iter is not None else None
+        self.update_details.set_active_row(row)
 
-        Set updated details (name of vm and textview)."""
-        self.selection.unselect_all()
+    def row_selected(self, _emitter, path, _col):
+        """Select the activated row in the progress list."""
         self.selection.select_path(path)
-        self.update_details.set_active_row(self.vms_to_update[path.get_indices()[0]])
 
     def get_update_summary(self):
         """Returns update summary.
