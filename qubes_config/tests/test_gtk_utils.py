@@ -20,6 +20,7 @@
 """Tests for gtk utils"""
 
 import asyncio
+import json
 from unittest.mock import patch, call, Mock
 
 import gi
@@ -34,6 +35,7 @@ from ..widgets.gtk_utils import (
     ask_question,
     show_error,
     is_theme_light,
+    copy_to_global_clipboard,
     show_dialog_with_icon_async,
     RESPONSES_OK,
 )
@@ -142,3 +144,32 @@ label {
     label = Gtk.Label()
 
     assert is_theme_light(label)
+
+
+def test_copy_to_global_clipboard(tmp_path):
+    paths = {
+        "APPVIEWER_LOCK": tmp_path / "appviewer.lock",
+        "DATA": tmp_path / "qubes-clipboard.bin",
+        "METADATA": tmp_path / "qubes-clipboard.bin.metadata",
+        "FROM": tmp_path / "qubes-clipboard.bin.source",
+        "XEVENT": tmp_path / "qubes-clipboard.bin.xevent",
+    }
+    image_copy_in_qube = '{\n"vmname":"work",\n"data_type":1\n}\n'
+    paths["METADATA"].write_text(image_copy_in_qube)
+
+    with patch.multiple(
+        "qubes_config.widgets.gtk_utils",
+        **{key: str(path) for key, path in paths.items()},
+    ), patch("gi.repository.Gtk.get_current_event_time", return_value=4242):
+        copy_to_global_clipboard("zażółć")
+
+    assert paths["DATA"].read_text(encoding="utf-8") == "zażółć"
+    assert paths["FROM"].read_text() == "dom0"
+    assert paths["XEVENT"].read_text() == "4242"
+    metadata = json.loads(paths["METADATA"].read_text())
+    assert metadata["vmname"] == "dom0"
+    assert metadata["successful"] == 1
+    assert metadata["copy_action"] == 1
+    assert metadata["data_type"] == 0
+    assert metadata["sent_size"] == len("zażółć".encode("utf-8"))
+    assert metadata["xevent_timestamp"] == 4242
