@@ -861,7 +861,7 @@ class DevicesTray(Gtk.Application):
         self, title, message, priority, error=False, notification_id=None
     ):
         notification = Gio.Notification.new(title)
-        notification.set_body(message)
+        notification.set_body(GLib.markup_escape_text(message))
         notification.set_priority(priority)
         if error:
             notification.set_icon(Gio.ThemedIcon.new("dialog-error"))
