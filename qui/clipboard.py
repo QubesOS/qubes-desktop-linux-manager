@@ -63,6 +63,7 @@ t = gettext.translation("desktop-linux-manager", fallback=True)
 _ = t.gettext
 
 from .utils import run_asyncio_and_show_errors
+from qubes_config.widgets.gtk_utils import write_clipboard_metadata
 
 DATA = "/var/run/qubes/qubes-clipboard.bin"
 DATA_IMAGE = "/var/run/qubes/qubes-clipboard.bin.image"
@@ -488,7 +489,7 @@ class NotificationApp(Gtk.Application):
                     source.write("dom0")
                 with open(XEVENT, "w", encoding="ascii") as timestamp:
                     timestamp.write(str(Gtk.get_current_event_time()))
-                self.write_metadata(
+                write_clipboard_metadata(
                     successful=1,
                     copy_action=1,
                     cleared=0,
@@ -508,34 +509,6 @@ class NotificationApp(Gtk.Application):
                 _("Error while accessing global clipboard!"),
                 icon="dialog-error",
             )
-
-    @staticmethod
-    def write_metadata(**values):
-        """
-        Write the dom0 side of qubes-clipboard.bin.metadata.
-        """
-        fields = {
-            "xevent_timestamp": Gtk.get_current_event_time(),
-            "successful": 0,
-            "copy_action": 0,
-            "paste_action": 0,
-            "malformed_request": 0,
-            "oversized_request": 0,
-            "cleared": 0,
-            "qrexec_clipboard": 0,
-            "sent_size": 0,
-            "buffer_size": 256000,
-            "data_type": DATA_TYPE_TEXT,
-            "image_width": 0,
-            "image_height": 0,
-            "protocol_version_xside": 0x00010009,
-            "protocol_version_vmside": 0x00010009,
-        }
-        fields.update(values)
-        lines = ['"vmname":"dom0"']
-        lines += ['"{}":{}'.format(key, value) for key, value in fields.items()]
-        with open(METADATA, "w", encoding="ascii") as metadata:
-            metadata.write("{\n" + ",\n".join(lines) + "\n}\n")
 
     def send_notify(self, body, icon=None):
         # pylint: disable=attribute-defined-outside-init
@@ -574,7 +547,7 @@ class NotificationApp(Gtk.Application):
                     source.write("dom0")
                 with open(XEVENT, "w", encoding="ascii") as timestamp:
                     timestamp.write(str(Gtk.get_current_event_time()))
-                self.write_metadata(successful=1, cleared=1)
+                write_clipboard_metadata(successful=1, cleared=1)
                 self.update_clipboard_contents(
                     vm=None, size=0, message=("Global clipboard cleared")
                 )
