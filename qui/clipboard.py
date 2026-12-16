@@ -30,6 +30,7 @@ via Qubes RPC"""
 # Must be imported before creating threads
 from .tray.gtk3_xwayland_menu_dismisser import (
     get_fullscreen_window_hack,
+    is_xwayland,
 )  # isort:skip
 
 import asyncio
@@ -38,13 +39,17 @@ import json
 import math
 import os
 import fcntl
+import shutil
+import subprocess
+from typing import Optional, Tuple
 import qubesadmin
 import qubesadmin.events
 
 import gi
 
 gi.require_version("Gtk", "3.0")  # isort:skip
-from gi.repository import Gtk, Gio, Gdk  # isort:skip
+gi.require_version("GdkPixbuf", "2.0")  # isort:skip
+from gi.repository import Gtk, Gio, Gdk, GdkPixbuf, GLib  # isort:skip
 
 try:
     from gi.events import GLibEventLoopPolicy
@@ -321,6 +326,95 @@ def clipboard_formatted_size(size: int = None) -> str:
     return "%s" % (formatted_bytes)
 
 
+# Targets that carry plain text, best first.  STRING is Latin-1, all others
+# are UTF-8.
+WL_TEXT_TYPES = (
+    "text/plain;charset=utf-8",
+    "UTF8_STRING",
+    "text/plain",
+    "STRING",
+    "TEXT",
+)
+WL_PASTE_TIMEOUT = 5
+
+
+def _run_wl_paste(*args: str) -> Optional[bytes]:
+    """Run wl-paste and return its output, or None if it failed."""
+    try:
+        result = subprocess.run(
+            ["wl-paste", *args],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=WL_PASTE_TIMEOUT,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+def _load_pixbuf(data: bytes) -> Optional[GdkPixbuf.Pixbuf]:
+    loader = GdkPixbuf.PixbufLoader()
+    try:
+        loader.write(data)
+        loader.close()
+    except GLib.Error:
+        return None
+    return loader.get_pixbuf()
+
+
+ClipboardContents = Tuple[Optional[str], Optional[GdkPixbuf.Pixbuf]]
+
+
+def read_wayland_clipboard() -> Optional[ClipboardContents]:
+    """
+    Read the clipboard of the Wayland session the widget runs in.
+
+    The widget is an X11 client, and Wayland compositors do not have to show
+    a selection owned by a Wayland client to X11 clients.  KWin only does so
+    while an X11 window is active, which is not the case when the user clicks
+    the tray icon, so GTK sees an empty clipboard there.  wl-paste reads the
+    selection over the data-control protocol, which does not need focus.
+
+    Returns None if the Wayland clipboard cannot be read (not a Wayland
+    session, wl-paste missing or failing, or nothing copied), in which case
+    the caller should fall back to the X11 clipboard.  Otherwise returns a
+    (text, pixbuf) tuple in which at most one item is set.
+    """
+    if not is_xwayland or not shutil.which("wl-paste"):
+        return None
+
+    listed = _run_wl_paste("--list-types")
+    if listed is None:
+        return None
+    types = [
+        line.strip()
+        for line in listed.decode("utf-8", errors="replace").splitlines()
+        if line.strip()
+    ]
+
+    for mime_type in WL_TEXT_TYPES:
+        if mime_type not in types:
+            continue
+        data = _run_wl_paste("--no-newline", "--type", mime_type)
+        if data:
+            encoding = "latin-1" if mime_type == "STRING" else "utf-8"
+            return data.decode(encoding, errors="replace"), None
+
+    image_types = [t for t in types if t.startswith("image/")]
+    image_types.sort(key=lambda t: t != "image/png")
+    for mime_type in image_types:
+        data = _run_wl_paste("--type", mime_type)
+        pixbuf = _load_pixbuf(data) if data else None
+        if pixbuf:
+            return None, pixbuf
+
+    return None, None
+
+
 class NotificationApp(Gtk.Application):
     def __init__(self, wm, qapp, dispatcher, **properties):
         super().__init__(**properties)
@@ -452,9 +546,13 @@ class NotificationApp(Gtk.Application):
         self.menu.append(dom0_item)
 
     def copy_dom0_clipboard(self, *_args, **_kwargs):
-        clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
-        text = clipboard.wait_for_text()
-        pixbuf = None if text else clipboard.wait_for_image()
+        contents = read_wayland_clipboard()
+        if contents is not None:
+            text, pixbuf = contents
+        else:
+            clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+            text = clipboard.wait_for_text()
+            pixbuf = None if text else clipboard.wait_for_image()
 
         if not text and not pixbuf:
             self.send_notify(_("Dom0 clipboard is empty!"), icon="dialog-information")
