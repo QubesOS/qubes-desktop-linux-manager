@@ -1,4 +1,4 @@
-"""Devices widget tests for the "microphone not attached" notification."""
+"""Devices widget tests for its notifications."""
 
 # pylint: disable=redefined-outer-name
 
@@ -111,3 +111,18 @@ def test_attach_mic_no_mic(tray):
     tray.qapp.domains = mock.MagicMock()
     DevicesTray.do_attach_mic(tray, None, GLib.Variant.new_string("work"))
     tray.qapp.domains.__getitem__.assert_not_called()
+
+
+def test_emit_notification_escapes_body(tray):
+    """The widget escapes tags and ampersands in the notification body."""
+    with mock.patch.object(Gio.Notification, "set_body") as set_body:
+        DevicesTray.emit_notification(
+            tray,
+            "Device available",
+            "Device <b>x</b> & y is available.",
+            Gio.NotificationPriority.NORMAL,
+        )
+    set_body.assert_called_once_with(
+        "Device &lt;b&gt;x&lt;/b&gt; &amp; y is available."
+    )
+    tray.send_notification.assert_called_once()
