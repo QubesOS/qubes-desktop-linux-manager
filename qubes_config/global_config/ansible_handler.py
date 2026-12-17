@@ -55,7 +55,7 @@ class AnsibleProgressDialog(Gtk.Dialog):
         :param parent: parent Gtk object; needed to make this modal.
         """
         super().__init__(
-            title="Operation in progress", modal=True, destroy_with_parent=True
+            title=_("Operation in progress"), modal=True, destroy_with_parent=True
         )
         self.set_transient_for(parent)
         self.set_default_size(600, 120)
@@ -66,7 +66,7 @@ class AnsibleProgressDialog(Gtk.Dialog):
         content.get_style_context().add_class("modal_dialog")
 
         # current status line
-        self.status_label = Gtk.Label(label="Starting...")
+        self.status_label = Gtk.Label(label=_("Starting..."))
         self.status_label.set_halign(Gtk.Align.START)
         content.pack_start(self.status_label, False, False, 20)
 
@@ -92,7 +92,7 @@ class AnsibleProgressDialog(Gtk.Dialog):
         scroll.set_size_request(-1, 250)
         scroll.add(log_view)
 
-        expander = Gtk.Expander(label="Details")
+        expander = Gtk.Expander(label=_("Details"))
         expander.add(scroll)
         expander.connect("notify::expanded", self._on_expander_toggled)
         content.pack_end(expander, False, False, 10)
@@ -141,7 +141,7 @@ class AnsibleProgressDialog(Gtk.Dialog):
         image.set_from_pixbuf(load_icon(icon_name, 32, 32))
         result_box.pack_start(image, False, False, 20)
 
-        label_text = "Success" if success else "Error"
+        label_text = _("Success") if success else _("Error")
         self.set_title(label_text)
         label = Gtk.Label()
         label.set_markup(f"<big><b>{label_text}</b></big>")
@@ -150,7 +150,7 @@ class AnsibleProgressDialog(Gtk.Dialog):
         self.get_content_area().pack_start(result_box, False, False, 0)
 
         # close button in action area
-        self.add_button("Close", Gtk.ResponseType.CLOSE)
+        self.add_button(_("Close"), Gtk.ResponseType.CLOSE)
         self.connect("response", lambda d, r: d.destroy())
         self.set_deletable(True)
 
@@ -204,32 +204,32 @@ class AnsibleHandler:
             case "playbook_on_play_start":
                 GLib.idle_add(
                     self.progress_dialog.set_status,
-                    f"Play: {event_data.get('play', '')}",
+                    _("Play: {}").format(event_data.get("play", "")),
                 )
             case "playbook_on_task_start":
                 GLib.idle_add(
                     self.progress_dialog.set_status,
-                    f"Task: {event_data.get('task', '')}",
+                    _("Task: {}").format(event_data.get("task", "")),
                 )
             case "runner_on_failed":
                 GLib.idle_add(
                     self.progress_dialog.set_status,
-                    f"Failed: {event_data.get('task', '')}",
+                    _("Failed: {}").format(event_data.get("task", "")),
                 )
             case "runner_on_unreachable":
                 GLib.idle_add(
                     self.progress_dialog.set_status,
-                    f"Unreachable: {event_data.get('host', '')}",
+                    _("Unreachable: {}").format(event_data.get("host", "")),
                 )
             case "runner_on_ok":
                 GLib.idle_add(
                     self.progress_dialog.set_status,
-                    f"Task complete:" f" {event_data.get('host', '')}",
+                    _("Task complete: {}").format(event_data.get("host", "")),
                 )
             case "runner_on_skipped":
                 GLib.idle_add(
                     self.progress_dialog.set_status,
-                    f"Task skipped:" f" {event_data.get('host', '')}",
+                    _("Task skipped: {}").format(event_data.get("host", "")),
                 )
 
     def _on_playbook_finished(self):
