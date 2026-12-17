@@ -448,3 +448,38 @@ def test_restart_button_after_failed_update(
     assert sut.update_details.restart_button.get_visible()
     sut.update_details.restart_button.clicked()
     restart_update.assert_called_once_with(failed_row)
+
+
+# run idle callbacks right away
+@patch("gi.repository.GLib.idle_add", lambda func, *args: func(*args))
+def test_read_stderrs_after_infinite_progress(
+    real_builder,
+    mock_next_button,
+    mock_cancel_button,
+    mock_label,
+    updateable_vms_list,
+):
+    sut = ProgressPage(
+        real_builder,
+        Mock(),
+        mock_label,
+        mock_next_button,
+        mock_cancel_button,
+        Mock(),
+    )
+    rows = {row.name: row for row in updateable_vms_list}
+    first, second = updateable_vms_list[0], updateable_vms_list[1]
+    proc = Mock()
+    proc.stderr.readline = AsyncMock(
+        side_effect=[
+            f"{first.name} updating 42.0\n".encode(),
+            f"{first.name} updating inf\n".encode(),
+            f"{second.name} done success\n".encode(),
+            b"",
+        ]
+    )
+
+    run_coroutine(sut.read_stderrs(proc, rows))
+
+    assert first.get_update_progress() == 42
+    assert second.status == UpdateStatus.Success

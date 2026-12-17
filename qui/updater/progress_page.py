@@ -278,7 +278,7 @@ class ProgressPage:
                 ) / len(rows)
                 GLib.idle_add(self.set_total_progress, total_progress)
 
-        except ValueError:
+        except (ValueError, OverflowError):
             return
 
         try:
