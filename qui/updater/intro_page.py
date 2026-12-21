@@ -139,11 +139,7 @@ class IntroPage:
         to_update = self._get_stale_qubes(cmd)
 
         rows = self.list_store.get_all()
-        previous_selection = (
-            {row.vm.name: row.selected for row in rows}
-            if preserve_selection
-            else {}
-        )
+        previous_selection = {row.vm.name: row.selected for row in rows} if preserve_selection else {}
         self.list_store.clear()
         for row in rows:
 
