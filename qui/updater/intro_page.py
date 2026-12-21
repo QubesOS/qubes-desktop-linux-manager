@@ -137,6 +137,7 @@ class IntroPage:
         to_update = self._get_stale_qubes(cmd)
 
         rows = self.list_store.get_all()
+        previous_selection = {row.vm.name: row.selected for row in rows}
         self.list_store.clear()
         for row in rows:
 
@@ -160,7 +161,17 @@ class IntroPage:
             state = bool(row.vm.name in to_update) if visible else None
             appended = self.list_store.append_vm(row.vm, state=state)
             if state is not None:
-                appended.selected = bool(row.vm.name in to_update)
+                appended.selected = previous_selection.get(row.vm.name, bool(row.vm.name in to_update))
+
+        if self.list_store:
+            selected_num = sum(row.selected for row in self.list_store)
+            if selected_num == len(self.list_store):
+                self.head_checkbox.state = HeaderCheckbox.ALL
+            elif selected_num == 0:
+                self.head_checkbox.state = HeaderCheckbox.NONE
+            else:
+                self.head_checkbox.state = HeaderCheckbox.SELECTED
+            self.head_checkbox.set_buttons()
 
     def get_vms_to_update(self) -> ListWrapper:
         """Returns list of vms selected to be updated"""
