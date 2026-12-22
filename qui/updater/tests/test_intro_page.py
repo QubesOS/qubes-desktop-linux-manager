@@ -521,10 +521,10 @@ def test_refresh_update_list_preserves_selection(
     for vm in updatable_vms:
         expected_row(vm.name, test_qapp)
 
-    mock_subprocess.return_value = "
-".join(
-        vm.name for vm in updatable_vms
-    ).encode()
+    mock_subprocess.return_value = b'
+'.join(
+        vm.name.encode() for vm in updatable_vms
+    )
 
     sut = IntroPage(real_builder, Mock(), mock_next_button)
     sut.populate_vm_list(test_qapp, mock_settings)
