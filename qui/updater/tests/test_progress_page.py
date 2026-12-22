@@ -320,6 +320,42 @@ def test_set_active_row_none(real_builder):
     assert not sut.copy_button.get_visible()
 
 
+@pytest.fixture
+def progress_page_with_rows(
+    real_builder, mock_next_button, mock_label, updateable_vms_list
+):
+    cancel_button = real_builder.get_object("button_cancel")
+    sut = ProgressPage(
+        real_builder, Mock(), mock_label, mock_next_button, cancel_button, Mock()
+    )
+    rows = ListWrapper(UpdateRowWrapper, real_builder.get_object("list_store"))
+    for row in updateable_vms_list:
+        rows.append_vm(row.vm)
+    sut.vms_to_update = rows
+    return sut
+
+
+def test_details_follow_selection(progress_page_with_rows):
+    sut = progress_page_with_rows
+
+    sut.selection.select_path(Gtk.TreePath(1))
+    assert sut.update_details.active_row is sut.vms_to_update[1]
+
+    sut.selection.unselect_all()
+    assert sut.update_details.active_row is None
+
+
+def test_details_after_sorted_summary_selection(progress_page_with_rows):
+    sut = progress_page_with_rows
+    store = sut.vms_to_update.list_store_raw
+    store.set_sort_column_id(3, Gtk.SortType.DESCENDING)
+    top_row = store[Gtk.TreePath(0)][0]
+    assert top_row is not sut.vms_to_update[0]
+
+    sut.back_by_row_selection(None, Gtk.TreePath(0), None)
+    assert sut.update_details.active_row is top_row
+
+
 @patch("asyncio.get_running_loop")
 def test_restart_update(
     mock_get_running_loop,
