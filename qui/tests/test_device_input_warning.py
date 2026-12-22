@@ -1,5 +1,6 @@
-"""Devices widget menu tests: input-only device warning, empty sections."""
+"""Devices widget menu tests: input-only warning, empty sections, device names."""
 
+import time
 from unittest import mock
 
 import pytest
@@ -29,11 +30,11 @@ def make_vm(name):
     return backend.VM(make_qube(name))
 
 
-def make_device(interfaces):
+def make_device(interfaces, description="Test device"):
     dev = mock.MagicMock()
     dev.interfaces = [DeviceInterface(i) for i in interfaces]
     dev.devclass = "usb"
-    dev.description = "Test device"
+    dev.description = description
     dev.port = "sys-usb:2-1"
     dev.port_id = "2-1"
     dev.device_id = "0000:0000::" + "".join(interfaces)
@@ -138,3 +139,24 @@ def test_filled_sections_have_no_note():
     )
 
     assert not empty_notes(menu)
+
+
+def test_device_names_are_shown_as_text():
+    """Names that a qube sets are shown as text, not parsed as markup."""
+    name = '<b>FAKE</b> & "USB"'
+    parent = "<i>hub</i> & port"
+    companion = "<u>cam</u>"
+    device = make_device([MOUSE], name)
+    device.parent = parent
+    device.devices_to_attach_with_me = [make_device([AUDIO], companion)]
+    device.connection_timestamp = time.monotonic()
+
+    main = actionable_widgets.MainDeviceWidget(device)
+    assert main.device_label.get_text() == f"{name} NEW"
+    header = actionable_widgets.DeviceHeaderWidget(device)
+    assert header.device_label.get_text() == name
+    assert f"This device is a child of {parent}" in [
+        w.get_text() for w in header.get_children() if hasattr(w, "get_text")
+    ]
+    detach = actionable_widgets.DetachWithWidget(make_vm("work"), device)
+    assert detach.text_label.get_text() == f"Detach from work with {companion}"
