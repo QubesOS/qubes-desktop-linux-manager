@@ -1,8 +1,0 @@
-* TODO for =qui-domains=
-- [X] Update it's content when domains are stoped or started
-- [X] Only show running VMs
-- [X] Do not show dom0
-- [ ] Align the columns of the rows
-- [X] Do not use D-Bus for querying domain properties. Reasons:
-  + qubeasadmin API is a better abstraction
-  + The current implementation is to slow
