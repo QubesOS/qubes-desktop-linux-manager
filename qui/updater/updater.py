@@ -4,24 +4,11 @@
 import argparse
 import asyncio
 import logging
+import os
 import sys
 
 import importlib.resources
 import gi  # isort:skip
-
-from qubes_config.widgets.gtk_utils import (
-    load_icon,
-    load_icon_at_gtk_size,
-    load_theme,
-    show_dialog,
-    show_dialog_with_icon_async,
-    RESPONSES_OK,
-)
-from qui.updater.progress_page import ProgressPage
-from qui.updater.updater_settings import Settings, OverriddenSettings
-from qui.updater.summary_page import SummaryPage
-from qui.updater.intro_page import IntroPage
-import qui.updater.utils
 
 gi.require_version("Gtk", "3.0")  # isort:skip
 from gi.repository import Gtk, Gdk, Gio  # isort:skip
@@ -34,6 +21,21 @@ except ImportError:
     import gbulb
 
     gbulb.install()
+
+from qubes_config.widgets.gtk_utils import (
+    load_icon,
+    load_icon_at_gtk_size,
+    load_theme,
+    show_dialog,
+    show_dialog_with_icon_async,
+    RESPONSES_OK,
+)
+from qubes_config.widgets.utils import get_boolean_feature
+from qui.updater.progress_page import ProgressPage
+from qui.updater.updater_settings import Settings, OverriddenSettings
+from qui.updater.summary_page import SummaryPage
+from qui.updater.intro_page import IntroPage
+import qui.updater.utils
 
 from qubesadmin import Qubes
 import qubesadmin.events
@@ -50,6 +52,21 @@ locale.textdomain("desktop-linux-manager")
 
 class ArgumentError(Exception):
     """Nonsense arguments"""
+
+
+def log_file_handler(path):
+    """
+    Log to path or to the user's state directory
+    """
+    try:
+        return logging.FileHandler(path, encoding="utf-8")
+    except OSError:
+        state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+        directory = os.path.join(state, "qubes")
+        os.makedirs(directory, exist_ok=True)
+        return logging.FileHandler(
+            os.path.join(directory, os.path.basename(path)), encoding="utf-8"
+        )
 
 
 class QubesUpdater(Gtk.Application):
@@ -78,7 +95,7 @@ class QubesUpdater(Gtk.Application):
         # awaited by main() -> loop keeps running as long as the window is open
         self.exit_future = self.loop.create_future()
 
-        log_handler = logging.FileHandler(QubesUpdater.LOGPATH, encoding="utf-8")
+        log_handler = log_file_handler(QubesUpdater.LOGPATH)
         log_formatter = logging.Formatter(QubesUpdater.LOG_FORMAT)
         log_handler.setFormatter(log_formatter)
 
@@ -288,7 +305,12 @@ class QubesUpdater(Gtk.Application):
             if cancelled:
                 self.retcode = 130
             if failed or cancelled or not self.cliargs.non_interactive:
-                self.summary_page.show(updated, no_updates, failed + cancelled)
+                self.summary_page.show(
+                    updated,
+                    no_updates,
+                    failed + cancelled,
+                    reboot_required=self.reboot_required,
+                )
             else:
                 #  at this point retcode is in (0, 100)
                 self.loop.create_task(
@@ -336,13 +358,24 @@ class QubesUpdater(Gtk.Application):
             msg = "All selected qubes have been updated."
         elif self.retcode == 100:
             msg = "There are no updates available for the selected Qubes."
+        msg = l(msg)
+        if self.reboot_required:
+            msg += "\n" + l("Restart the computer to finish applying dom0 updates.")
         await show_dialog_with_icon_async(
             None,
             l("Success"),
-            l(msg),
+            msg,
             buttons=RESPONSES_OK,
             icon_name="qubes-check-yes",
         )
+
+    @property
+    def reboot_required(self) -> bool:
+        """Whether dom0 updates are waiting for a system restart."""
+        try:
+            return get_boolean_feature(self.qapp.domains["dom0"], "reboot-required")
+        except qubesadmin.exc.QubesException:
+            return False
 
     def cancel_clicked(self, _emitter):
         self.log.debug("Cancel clicked")
@@ -425,15 +458,12 @@ class QubesUpdater(Gtk.Application):
 
 def parse_args(args, app):
     parser = argparse.ArgumentParser()
-    try:
-        default_update_if_stale = int(
-            app.domains["dom0"].features.get(
-                "qubes-vm-update-update-if-stale",
-                Settings.DEFAULT_UPDATE_IF_STALE,
-            )
+    default_update_if_stale = int(
+        app.domains["dom0"].features.get_if_allowed(
+            "qubes-vm-update-update-if-stale",
+            Settings.DEFAULT_UPDATE_IF_STALE,
         )
-    except qubesadmin.exc.QubesDaemonAccessError:
-        default_update_if_stale = Settings.DEFAULT_UPDATE_IF_STALE
+    )
 
     parser.add_argument(
         "--log",
@@ -446,7 +476,7 @@ def parse_args(args, app):
     parser.add_argument(
         "--max-concurrency",
         action="store",
-        help="Maximum number of VMs configured simultaneously "
+        help="Maximum number of qubes configured simultaneously "
         "(default: number of cpus)",
         type=int,
     )
@@ -480,13 +510,13 @@ def parse_args(args, app):
     update_state.add_argument(
         "--force-update",
         action="store_true",
-        help="Attempt to update all targeted VMs even if no updates are available",
+        help="Attempt to update all targeted qubes even if no updates are available",
     )
     update_state.add_argument(
         "--update-if-stale",
         action="store",
         help="DEFAULT. "
-        "Attempt to update targeted VMs with known updates available "
+        "Attempt to update targeted qubes with known updates available "
         "or for which last update check was more than N days ago. "
         "(default: %(default)d)",
         type=int,
@@ -495,13 +525,13 @@ def parse_args(args, app):
     update_state.add_argument(
         "--update-if-available",
         action="store_true",
-        help="Update targeted VMs with known updates available.",
+        help="Update targeted qubes with known updates available.",
     )
 
     parser.add_argument(
         "--skip",
         action="store",
-        help="Comma separated list of VMs to be skipped, "
+        help="Comma separated list of qubes to be skipped, "
         "works with all other options. "
         "If present, skip manual selection of qubes to update.",
         default="",
@@ -509,7 +539,7 @@ def parse_args(args, app):
     parser.add_argument(
         "--targets",
         action="store",
-        help="Comma separated list of updatable VMs to target. "
+        help="Comma separated list of updatable qubes to target. "
         "If present, skip manual selection of qubes to update.",
     )
     parser.add_argument(

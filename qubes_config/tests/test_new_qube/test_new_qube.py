@@ -21,6 +21,7 @@
 # pylint: disable=missing-function-docstring
 # pylint: disable=missing-class-docstring
 # pylint: disable=unnecessary-dunder-call
+import subprocess
 from unittest.mock import patch, call, ANY
 
 from ...new_qube.new_qube_app import CreateNewQube
@@ -91,7 +92,7 @@ def test_simple_new_qube(mock_error, mock_subprocess, test_qapp, new_qube_builde
     )
 
     with patch(
-        "qubes_config.new_qube.new_qube_app.Gtk.MessageDialog"
+        "qubes_config.new_qube.new_qube_app.show_dialog_with_icon"
     ) as mock_dialog, patch("subprocess.Popen") as mock_popen:
         mock_popen().__enter__().returncode = 0
         new_qube_app.create_button.clicked()
@@ -170,7 +171,7 @@ def test_complex_new_qube(mock_error, mock_subprocess, test_qapp, new_qube_build
     )
 
     with patch(
-        "qubes_config.new_qube.new_qube_app.Gtk.MessageDialog"
+        "qubes_config.new_qube.new_qube_app.show_dialog_with_icon"
     ) as mock_dialog, patch("subprocess.Popen") as mock_popen:
         mock_popen().__enter__().returncode = 0
         new_qube_app.create_button.clicked()
@@ -244,7 +245,7 @@ def test_new_template_cloned(mock_error, mock_subprocess, test_qapp, new_qube_bu
     )
 
     with patch(
-        "qubes_config.new_qube.new_qube_app.Gtk.MessageDialog"
+        "qubes_config.new_qube.new_qube_app.show_dialog_with_icon"
     ) as mock_dialog, patch("subprocess.Popen") as mock_popen, patch.object(
         test_qapp, "clone_vm"
     ) as mock_clone:
@@ -315,7 +316,7 @@ def test_new_standalone(
     )
 
     with patch(
-        "qubes_config.new_qube.new_qube_app.Gtk.MessageDialog"
+        "qubes_config.new_qube.new_qube_app.show_dialog_with_icon"
     ) as mock_dialog, patch("subprocess.Popen") as mock_popen:
         new_qube_app.create_button.clicked()
         assert mock_dialog.mock_calls  # called to tell us about the success
@@ -336,6 +337,102 @@ def test_new_standalone(
     mock_error.assert_not_called()
     # no more subprocess calls, no actual new template was selected
     assert num_setup_calls == len(mock_subprocess.mock_calls)
+
+
+@patch("subprocess.check_output", side_effect=mock_output)
+@patch(
+    "subprocess.check_call",
+    side_effect=subprocess.CalledProcessError(2, "qubes-vm-boot-from-device"),
+)
+@patch("qubes_config.new_qube.new_qube_app.show_error")
+def test_new_standalone_boot_fails(
+    mock_error, _mock_check_call, _mock_subprocess, test_qapp, new_qube_builder
+):
+    """A failing qubes-vm-boot-from-device shows its own error and still quits."""
+    assert new_qube_builder
+    new_qube_app = CreateNewQube(test_qapp)
+    new_qube_app.perform_setup()
+
+    new_qube_app.qube_name.set_text("test")
+    new_qube_app.qube_type_standalone.clicked()
+
+    test_qapp.expected_calls[
+        ("dom0", "admin.vm.Create.StandaloneVM", None, b"name=test label=red")
+    ] = b"0\x00"
+    test_qapp.expected_calls[("test", "admin.vm.property.Set", "virt_mode", b"hvm")] = (
+        b"0\x00"
+    )
+    test_qapp.expected_calls[("test", "admin.vm.property.Set", "kernel", b"")] = (
+        b"0\x00"
+    )
+    test_qapp.expected_calls[("test", "admin.vm.property.Reset", "netvm", None)] = (
+        b"0\x00"
+    )
+    test_qapp.expected_calls[
+        ("test", "admin.vm.property.Set", "provides_network", b"False")
+    ] = b"0\x00"
+    test_qapp.expected_calls[("dom0", "admin.vm.List", None, None)] = (
+        test_qapp.expected_calls[("dom0", "admin.vm.List", None, None)]
+        + "test class=StandaloneVM state=Halted\n".encode()
+    )
+
+    with patch(
+        "qubes_config.new_qube.new_qube_app.show_dialog_with_icon"
+    ) as mock_dialog, patch.object(new_qube_app, "quit") as mock_quit:
+        new_qube_app.create_button.clicked()
+
+    mock_dialog.assert_called_once()
+    mock_error.assert_called_once_with(ANY, "Could not boot qube from device", ANY)
+    mock_quit.assert_called_once_with()
+
+
+@patch("subprocess.check_output", side_effect=mock_output)
+@patch(
+    "subprocess.check_call",
+    side_effect=subprocess.CalledProcessError(2, "qubes-vm-settings"),
+)
+@patch("qubes_config.new_qube.new_qube_app.show_error")
+def test_new_standalone_settings_fails(
+    mock_error, mock_check_call, _mock_subprocess, test_qapp, new_qube_builder
+):
+    """A failing qubes-vm-settings shows its own error and still quits."""
+    assert new_qube_builder
+    new_qube_app = CreateNewQube(test_qapp)
+    new_qube_app.perform_setup()
+
+    new_qube_app.qube_name.set_text("test")
+    new_qube_app.qube_type_standalone.clicked()
+    new_qube_app.advanced_handler.launch_settings_check.set_active(True)
+
+    test_qapp.expected_calls[
+        ("dom0", "admin.vm.Create.StandaloneVM", None, b"name=test label=red")
+    ] = b"0\x00"
+    test_qapp.expected_calls[("test", "admin.vm.property.Set", "virt_mode", b"hvm")] = (
+        b"0\x00"
+    )
+    test_qapp.expected_calls[("test", "admin.vm.property.Set", "kernel", b"")] = (
+        b"0\x00"
+    )
+    test_qapp.expected_calls[("test", "admin.vm.property.Reset", "netvm", None)] = (
+        b"0\x00"
+    )
+    test_qapp.expected_calls[
+        ("test", "admin.vm.property.Set", "provides_network", b"False")
+    ] = b"0\x00"
+    test_qapp.expected_calls[("dom0", "admin.vm.List", None, None)] = (
+        test_qapp.expected_calls[("dom0", "admin.vm.List", None, None)]
+        + "test class=StandaloneVM state=Halted\n".encode()
+    )
+
+    with patch(
+        "qubes_config.new_qube.new_qube_app.show_dialog_with_icon"
+    ) as mock_dialog, patch.object(new_qube_app, "quit") as mock_quit:
+        new_qube_app.create_button.clicked()
+
+    mock_dialog.assert_called_once()
+    mock_error.assert_called_once_with(ANY, "Could not open qube settings", ANY)
+    mock_check_call.assert_called_once_with(["qubes-vm-settings", "test"])
+    mock_quit.assert_called_once_with()
 
 
 @patch("subprocess.check_output", side_effect=mock_output)
@@ -399,7 +496,7 @@ def test_new_disposable(mock_error, mock_subprocess, test_qapp, new_qube_builder
     )
 
     with patch(
-        "qubes_config.new_qube.new_qube_app.Gtk.MessageDialog"
+        "qubes_config.new_qube.new_qube_app.show_dialog_with_icon"
     ) as mock_dialog, patch("subprocess.Popen") as mock_popen:
         new_qube_app.create_button.clicked()
         assert mock_dialog.mock_calls  # called to tell us about the success
@@ -473,7 +570,7 @@ def test_advanced_new_qube(
     )
 
     with patch(
-        "qubes_config.new_qube.new_qube_app.Gtk.MessageDialog"
+        "qubes_config.new_qube.new_qube_app.show_dialog_with_icon"
     ) as mock_dialog, patch("subprocess.Popen") as mock_popen:
         mock_popen().__enter__().returncode = 0
         new_qube_app.create_button.clicked()
@@ -545,7 +642,7 @@ def test_new_dvm_tpl(mock_error, _mock_subprocess, test_qapp, new_qube_builder):
     )
 
     with patch(
-        "qubes_config.new_qube.new_qube_app.Gtk.MessageDialog"
+        "qubes_config.new_qube.new_qube_app.show_dialog_with_icon"
     ) as mock_dialog, patch("subprocess.Popen") as mock_popen:
         mock_popen().__enter__().returncode = 0
         new_qube_app.create_button.clicked()

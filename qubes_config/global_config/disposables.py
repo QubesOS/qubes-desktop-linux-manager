@@ -127,7 +127,7 @@ class DispVMRow(Gtk.ListBoxRow):
             return
 
         self.name_widget.set_token(str(self.dispvm.name))
-        self.based_on.set_token(str(getattr(self.dispvm, "template", None)))
+        self.based_on.set_token(str(self.dispvm.get_active_template()))
         self.netqube.set_token(str(self.dispvm.netvm))
 
         preload = self.dispvm.features.get("preload-dispvm-max", 0)
@@ -256,6 +256,8 @@ class PreloadDispvmHandler(PageHandler):
     MAX_PRELOAD_FEATURE = "preload-dispvm-max"
     MAX_THRESHOLD_FEATURE = "preload-dispvm-threshold"
     DEFAULT_MAX = 1
+    # Spin value while the feature is unset, distinct from a stored 0.
+    UNSET_MAX = -1
 
     def __init__(
         self,
@@ -276,7 +278,7 @@ class PreloadDispvmHandler(PageHandler):
         )
 
         self.initial_preload_state = False
-        self.initial_preload_number = 0
+        self.initial_preload_number = self.UNSET_MAX
         self.initial_threshold = 0
 
         self.load_data()
@@ -293,10 +295,10 @@ class PreloadDispvmHandler(PageHandler):
 
         if preload_val == "" or preload_val is None:
             self.preload_dispvm_check.set_active(False)
-            self.preload_dispvm_spin.set_value(0)
+            self.preload_dispvm_spin.set_value(self.UNSET_MAX)
             self.preload_dispvm_spin.set_sensitive(False)
             self.initial_preload_state = False
-            self.initial_preload_number = 0
+            self.initial_preload_number = self.UNSET_MAX
         else:
             preload_val_int = int(preload_val)
             self.preload_dispvm_check.set_active(True)
@@ -321,12 +323,17 @@ class PreloadDispvmHandler(PageHandler):
             self.preload_dispvm_threshold_spin.set_sensitive(False)
 
     def on_check_changed(self, *_args):
+        # A checked box saves the spin value, so UNSET_MAX is only reachable
+        # while unchecked.
+        adjustment = self.preload_dispvm_spin.get_adjustment()
         if self.preload_dispvm_check.get_active():
             self.preload_dispvm_spin.set_sensitive(True)
-            if self.preload_dispvm_spin.get_value_as_int() == 0:
+            if self.preload_dispvm_spin.get_value_as_int() == self.UNSET_MAX:
                 self.preload_dispvm_spin.set_value(self.DEFAULT_MAX)
+            adjustment.set_lower(0)
         else:
             self.preload_dispvm_spin.set_sensitive(False)
+            adjustment.set_lower(self.UNSET_MAX)
 
     @staticmethod
     def get_readable_description() -> str:  # pylint: disable=arguments-differ
@@ -443,6 +450,7 @@ class DisposablesHandler(PageHandler):
             policy_file_name="50-config-openinvm",
             prefix="openinvm",
             policy_manager=self.policy_manager,
+            filter_target=self._permanent_dispvm_and_dispvm_template_filter,
         )
         self.openurl_handler = DispvmExceptionHandler(
             gtk_builder=gtk_builder,
@@ -451,6 +459,7 @@ class DisposablesHandler(PageHandler):
             policy_file_name="50-config-openurl",
             prefix="url",
             policy_manager=self.policy_manager,
+            filter_target=self._permanent_dispvm_and_dispvm_template_filter,
         )
         self.handlers: list[PageHandler | PropertyHandler] = [
             self.defdispvm_handler,
@@ -463,6 +472,16 @@ class DisposablesHandler(PageHandler):
     @staticmethod
     def _default_dispvm_filter(vm) -> bool:
         return getattr(vm, "template_for_dispvms", False)
+
+    @staticmethod
+    def _permanent_dispvm_and_dispvm_template_filter(vm) -> bool:
+        if getattr(vm, "template_for_dispvms", False):
+            return True
+
+        return (
+            getattr(vm, "klass", None) == "DispVM"
+            and getattr(vm, "auto_cleanup", False) is not True
+        )
 
     def get_unsaved(self) -> str:
         """Get list of unsaved changes."""

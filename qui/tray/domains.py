@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # pylint: disable=wrong-import-position,import-error,superfluous-parens
-"""A menu listing domains"""
+"""A menu listing qubes"""
 
 # Must be imported before creating threads
 from .gtk3_xwayland_menu_dismisser import (
@@ -15,12 +15,6 @@ import traceback
 import abc
 
 import gi  # isort:skip
-import qubesadmin
-import qubesadmin.events
-from qubesadmin import exc
-
-import qui.decorators
-import qui.utils
 
 gi.require_version("Gtk", "3.0")  # isort:skip
 from gi.repository import Gdk, Gio, Gtk, GLib, GdkPixbuf  # isort:skip
@@ -34,21 +28,24 @@ except ImportError:
 
     gbulb.install()
 
+import qubesadmin
+import qubesadmin.events
+from qubesadmin import exc
+
+import qui.decorators
+import qui.utils
+
 import gettext
 
 t = gettext.translation("desktop-linux-manager", fallback=True)
 _ = t.gettext
 
-STATE_DICTIONARY = {
-    "domain-pre-start": "Transient",
-    "domain-start": "Running",
-    "domain-start-failed": "Halted",
-    "domain-paused": "Paused",
-    "domain-unpaused": "Running",
-    "domain-shutdown": "Halted",
-    "domain-pre-shutdown": "Transient",
-    "domain-shutdown-failed": "Running",
-}
+
+def vm_has_gui(vm):
+    """Return whether GUI applications can be started in *vm*."""
+    return bool(
+        getattr(vm, "guivm", None) and vm.features.check_with_template("gui", True)
+    )
 
 
 class IconCache:
@@ -71,13 +68,18 @@ class IconCache:
         if icon_name in self.icons:
             icon = self.icons[icon_name]
         else:
+            size = qui.decorators.icon_size()
             try:
                 icon = Gtk.IconTheme.get_default().load_icon(
-                    self.icon_files[icon_name], 16, Gtk.IconLookupFlags.FORCE_SIZE
+                    self.icon_files[icon_name],
+                    size,
+                    Gtk.IconLookupFlags.FORCE_SIZE,
                 )
                 self.icons[icon_name] = icon
             except (TypeError, GLib.Error):
-                icon = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 16, 16)
+                icon = GdkPixbuf.Pixbuf.new(
+                    GdkPixbuf.Colorspace.RGB, True, 8, size, size
+                )
                 icon.fill(0)
                 self.icons[icon_name] = icon
         return icon
@@ -112,7 +114,10 @@ class ActionMenuItem(Gtk.MenuItem, metaclass=ABCGtkMenuItemMeta):
             # Add a placeholder to keep alignment consistent
             # when no icon is present
             placeholder = Gtk.Label()
-            placeholder.set_size_request(24, -1)
+            # Reserve the icon's width (plus padding) so labels stay aligned
+            # with items that do show an icon; scale it with the icons.
+            placeholder_width = round(24 * qui.decorators.icon_size() / 16)
+            placeholder.set_size_request(placeholder_width, -1)
             box.pack_start(placeholder, False, False, 0)
 
         # Add a label to the menu item
@@ -145,7 +150,7 @@ class VMActionMenuItem(ActionMenuItem):
 
 
 class PauseItem(VMActionMenuItem):
-    """Shutdown menu Item. When activated pauses the domain."""
+    """Shutdown menu Item. When activated pauses the qube."""
 
     def __init__(self, vm, icon_cache):
         super().__init__(
@@ -157,7 +162,7 @@ class PauseItem(VMActionMenuItem):
 
     async def perform_action(self):
         try:
-            self.vm.pause()
+            await asyncio.to_thread(self.vm.pause)
         except exc.QubesException as ex:
             show_error(
                 _("Error pausing qube"),
@@ -169,7 +174,7 @@ class PauseItem(VMActionMenuItem):
 
 
 class UnpauseItem(VMActionMenuItem):
-    """Unpause menu Item. When activated unpauses the domain."""
+    """Unpause menu Item. When activated unpauses the qube."""
 
     def __init__(self, vm, icon_cache):
         super().__init__(
@@ -178,7 +183,7 @@ class UnpauseItem(VMActionMenuItem):
 
     async def perform_action(self):
         try:
-            self.vm.unpause()
+            await asyncio.to_thread(self.vm.unpause)
         except exc.QubesException as ex:
             show_error(
                 _("Error unpausing qube"),
@@ -190,23 +195,34 @@ class UnpauseItem(VMActionMenuItem):
 
 
 class ShutdownItem(VMActionMenuItem):
-    """Shutdown menu Item. When activated shutdowns the domain."""
+    """Shutdown menu Item. When activated shutdowns the qube."""
 
-    def __init__(self, vm, icon_cache, force=False):
+    def __init__(
+        self,
+        vm,
+        icon_cache,
+        force=False,
+        follow_shift=True,
+        label=None,
+        force_label=None,
+        icon_name="shutdown",
+    ):
         if force:
-            super().__init__(
-                vm,
-                label=_("Force shutdown"),
-                icon_cache=icon_cache,
-                icon_name="shutdown",
-            )
+            init_label = force_label or _("Force shutdown")
         else:
-            super().__init__(
-                vm, label=_("Shutdown"), icon_cache=icon_cache, icon_name="shutdown"
-            )
+            init_label = label or _("Shutdown")
+        super().__init__(
+            vm,
+            label=init_label,
+            icon_cache=icon_cache,
+            icon_name=icon_name,
+        )
         self.force = force
+        self.follow_shift = follow_shift
 
     def set_force(self, force):
+        if not self.follow_shift:
+            return
         self.force = force
         if self.force:
             self.label.set_text(_("Force shutdown"))
@@ -215,100 +231,94 @@ class ShutdownItem(VMActionMenuItem):
 
     async def perform_action(self):
         try:
-            self.vm.shutdown(force=self.force)
+            await asyncio.to_thread(self.vm.shutdown, force=self.force, wait=True)
         except exc.QubesException as ex:
-            if self.force:
-                show_error(
-                    _("Error shutting down qube"),
-                    _(
-                        "The following error occurred while attempting to "
-                        "shut down qube {0}:\n{1}"
-                    ).format(self.vm.name, str(ex)),
-                )
-                return
-            if isinstance(ex, exc.QubesVMInUseError):
-                title = _("Qube {0} is in use").format(self.vm.name)
-                markup = _(
-                    "The qube <b>{0}</b> could not be shut down because it "
-                    "is in use by connected qubes.\n\n"
-                    "<b>Warning:</b> force shutdown may cause unexpected "
-                    "issues in connected qubes."
-                ).format(self.vm.name)
-                button_label = _("Force shutdown")
-                action = "force"
-            elif isinstance(ex, exc.QubesVMShutdownTimeoutError):
-                title = _("Qube {0} shutdown timed out").format(self.vm.name)
-                markup = _(
-                    "The qube <b>{0}</b> did not shut down within the "
-                    "expected time.\n\nYou can retry the shutdown or, "
-                    "if the problem persists, kill the qube."
-                ).format(self.vm.name)
-                button_label = None  # timeout uses custom buttons below
-                action = "timeout"
-            else:
-                title = _("Error shutting down qube {0}").format(self.vm.name)
-                markup = _(
-                    "The qube <b>{0}</b> could not be shut down. "
-                    "The following error occurred:\n"
-                    "<tt>{1}</tt>\n\n"
-                    "Would you like to kill the qube?"
-                ).format(self.vm.name, str(ex))
-                button_label = _("Kill")
-                action = "kill"
+            self.show_shutdown_dialog(ex)
 
-            dialog = Gtk.MessageDialog(
-                None, 0, Gtk.MessageType.ERROR, Gtk.ButtonsType.NONE
-            )
-            dialog.set_title(title)
-            dialog.set_markup(markup)
-            dialog.add_button(_("Cancel"), Gtk.ResponseType.CANCEL)
-            if action == "timeout":
-                dialog.add_button(_("Retry shutdown"), Gtk.ResponseType.OK)
-                dialog.add_button(_("Kill"), Gtk.ResponseType.YES)
+    def shutdown_exception_body(self, ex):
+        if isinstance(ex, exc.QubesVMInUseError):
+            title = _("Qube {0} is in use").format(self.vm.name)
+            markup = _(
+                "The qube <b>{0}</b> could not be shut down because it "
+                "is in use by connected qubes.\n\n"
+                "<b>Warning:</b> force shutdown may cause unexpected "
+                "issues in connected qubes."
+            ).format(self.vm.name)
+            action = "force"
+        elif isinstance(ex, exc.QubesVMShutdownTimeoutError):
+            title = _("Qube {0} shutdown timed out").format(self.vm.name)
+            markup = _(
+                "The qube <b>{0}</b> did not shut down within the "
+                "expected time.\n\nYou can retry the shutdown or, "
+                "if the problem persists, kill the qube."
+            ).format(self.vm.name)
+            action = "timeout"
+        else:
+            title = _("Error shutting down qube {0}").format(self.vm.name)
+            markup = _(
+                "The qube <b>{0}</b> could not be shut down. "
+                "The following error occurred:\n"
+                "<tt>{1}</tt>\n\n"
+                "Would you like to kill the qube?"
+            ).format(self.vm.name, str(ex))
+            action = "kill"
+        return title, markup, action
+
+    def show_shutdown_dialog(self, ex):
+        title, markup, action = self.shutdown_exception_body(ex)
+        dialog = Gtk.MessageDialog(None, 0, Gtk.MessageType.ERROR, Gtk.ButtonsType.NONE)
+        dialog.set_title(title)
+        dialog.set_markup(markup)
+        dialog.add_button(_("Cancel"), Gtk.ResponseType.CANCEL)
+        if action == "force":
+            dialog.add_button(_("Force shutdown"), Gtk.ResponseType.OK)
+        elif action == "timeout":
+            if self.force:
+                dialog.add_button(_("Retry force shutdown"), Gtk.ResponseType.OK)
             else:
-                dialog.add_button(button_label, Gtk.ResponseType.OK)
-            dialog.connect("response", self.react_to_question, action)
-            GLib.idle_add(dialog.show)
+                dialog.add_button(_("Retry shutdown"), Gtk.ResponseType.OK)
+            dialog.add_button(_("Kill"), Gtk.ResponseType.YES)
+        elif action == "kill":
+            dialog.add_button(_("Kill"), Gtk.ResponseType.OK)
+        dialog.connect("response", self.react_to_question, action)
+        GLib.idle_add(dialog.show)
 
     def react_to_question(self, widget, response, action):
-        if response not in (Gtk.ResponseType.OK, Gtk.ResponseType.YES):
-            widget.destroy()
-            return
-        try:
-            if action == "force":
-                self.vm.shutdown(force=True)
-            elif action == "timeout":
-                if response == Gtk.ResponseType.YES:
-                    self.vm.kill()
-                elif response == Gtk.ResponseType.OK:
-                    self.vm.shutdown(force=False)
-            elif action == "kill" and response == Gtk.ResponseType.OK:
-                self.vm.kill()
-        except exc.QubesException as ex:
-            show_error(
-                _("Error shutting down qube"),
-                _(
-                    "The following error occurred while attempting to "
-                    "shut down qube {0}:\n{1}"
-                ).format(self.vm.name, str(ex)),
-            )
+        asyncio.create_task(self.react_to_question_async(widget, response, action))
+
+    async def react_to_question_async(self, widget, response, action):
         widget.destroy()
+        try:
+            await self.shutdown_from_response(response, action)
+        except exc.QubesException as ex:
+            self.show_shutdown_dialog(ex)
+
+    async def shutdown_from_response(self, response, action):
+        if action == "force":
+            self.set_force(True)
+            await asyncio.to_thread(self.vm.shutdown, force=True, wait=True)
+        elif action == "timeout":
+            if response == Gtk.ResponseType.YES:
+                await asyncio.to_thread(self.vm.kill)
+            elif response == Gtk.ResponseType.OK:
+                await asyncio.to_thread(self.vm.shutdown, force=self.force, wait=True)
+        elif action == "kill" and response == Gtk.ResponseType.OK:
+            await asyncio.to_thread(self.vm.kill)
 
 
-class RestartItem(VMActionMenuItem):
-    """Restart menu Item. When activated shutdowns the domain and
+class RestartItem(ShutdownItem):
+    """Restart menu Item. When activated shutdowns the qube and
     then starts it again."""
 
     def __init__(self, vm, icon_cache, force=False):
-        if force:
-            super().__init__(
-                vm, label=_("Force restart"), icon_cache=icon_cache, icon_name="restart"
-            )
-        else:
-            super().__init__(
-                vm, label=_("Restart"), icon_cache=icon_cache, icon_name="restart"
-            )
-        self.force = force
+        super().__init__(
+            vm,
+            icon_cache,
+            force=force,
+            label=_("Restart"),
+            force_label=_("Force restart"),
+            icon_name="restart",
+        )
         self.give_up = False
 
     def set_force(self, force):
@@ -318,87 +328,59 @@ class RestartItem(VMActionMenuItem):
         else:
             self.label.set_text(_("Restart"))
 
-    async def perform_action(self, *_args, **_kwargs):
+    async def start(self):
+        if self.give_up:
+            return
         try:
-            self.vm.shutdown(force=self.force)
-        except exc.QubesException as ex:
-            if self.force:
-                # we already tried forcing it, let's just give up
-                show_error(
-                    _("Error restarting qube"),
-                    _(
-                        "The following error occurred while attempting to restart"
-                        "qube {0}:\n{1}"
-                    ).format(self.vm.name, str(ex)),
-                )
-                return
-            dialog = Gtk.MessageDialog(
-                None, 0, Gtk.MessageType.ERROR, Gtk.ButtonsType.OK_CANCEL
-            )
-            dialog.set_title("Error restarting qube")
-            dialog.set_markup(
-                f"The qube {self.vm.name} couldn't be shut down "
-                "normally. The following error occurred: \n"
-                f"<tt>{str(ex)}</tt>\n\n"
-                "Do you want to force shutdown? \n\n<b>Warning:</b> "
-                "this may cause unexpected issues in connected qubes."
-            )
-            dialog.connect("response", self.react_to_question)
-            GLib.idle_add(dialog.show)
-
-        try:
-            while self.vm.is_running():
-                if self.give_up:
-                    return
-                await asyncio.sleep(1)
-            proc = await asyncio.create_subprocess_exec(
-                "qvm-start", self.vm.name, stderr=asyncio.subprocess.PIPE
-            )
-            _stdout, stderr = await proc.communicate()
-            if proc.returncode != 0:
-                raise exc.QubesException(stderr)
+            await asyncio.to_thread(self.vm.start)
         except exc.QubesException as ex:
             show_error(
                 _("Error restarting qube"),
                 _(
-                    "The following error occurred while attempting to restart"
-                    "qube {0}:\n{1}"
+                    "The following error occurred when restarting the qube "
+                    "during start stage: {0}:\n{1}"
                 ).format(self.vm.name, str(ex)),
             )
 
-    def react_to_question(self, widget, response):
-        if response == Gtk.ResponseType.OK:
-            try:
-                self.vm.shutdown(force=True)
-            except exc.QubesException as ex:
-                show_error(
-                    _("Error shutting down qube"),
-                    _(
-                        "The following error occurred while attempting to "
-                        "shut down qube {0}:\n{1}"
-                    ).format(self.vm.name, str(ex)),
-                )
-                self.give_up = True
+    async def perform_action(self, *_args, **_kwargs):
+        try:
+            await asyncio.to_thread(self.vm.shutdown, force=self.force, wait=True)
+        except exc.QubesException as ex:
+            self.show_shutdown_dialog(ex)
         else:
-            self.give_up = True
+            await self.start()
+
+    def react_to_question(self, widget, response, action):
+        asyncio.create_task(self.react_to_question_async(widget, response, action))
+
+    async def react_to_question_async(self, widget, response, action):
         widget.destroy()
+        if response not in (Gtk.ResponseType.OK, Gtk.ResponseType.YES):
+            self.give_up = True
+            return
+        try:
+            await self.shutdown_from_response(response, action)
+        except exc.QubesException as ex:
+            self.show_shutdown_dialog(ex)
+        else:
+            await self.start()
 
 
 class KillItem(VMActionMenuItem):
-    """Kill domain menu Item. When activated kills the domain."""
+    """Kill qube menu Item. When activated kills the qube."""
 
     def __init__(self, vm, icon_cache):
         super().__init__(vm, label=_("Kill"), icon_cache=icon_cache, icon_name="kill")
 
     async def perform_action(self, *_args, **_kwargs):
         try:
-            self.vm.kill()
+            await asyncio.to_thread(self.vm.kill)
         except exc.QubesException as ex:
             show_error(
                 _("Error shutting down qube"),
                 _(
-                    "The following error occurred while attempting to shut"
-                    "down qube {0}:\n{1}"
+                    "The following error occurred while attempting to kill"
+                    "qube {0}:\n{1}"
                 ).format(self.vm.name, str(ex)),
             )
 
@@ -459,7 +441,11 @@ class RunTerminalItem(VMActionMenuItem):
         if self.as_root:
             service_args["user"] = "root"
         try:
-            self.vm.run_service("qubes.StartApp+qubes-run-terminal", **service_args)
+            await asyncio.to_thread(
+                self.vm.run_service_for_stdio,
+                "qubes.StartApp+qubes-run-terminal",
+                **service_args,
+            )
         except exc.QubesException as ex:
             show_error(
                 _("Error starting terminal"),
@@ -508,7 +494,9 @@ class OpenFileManagerItem(VMActionMenuItem):
 
     async def perform_action(self):
         try:
-            self.vm.run_service("qubes.StartApp+qubes-open-file-manager")
+            await asyncio.to_thread(
+                self.vm.run_service_for_stdio, "qubes.StartApp+qubes-open-file-manager"
+            )
         except exc.QubesException as ex:
             show_error(
                 _("Error opening file manager"),
@@ -545,15 +533,19 @@ class InternalInfoItem(Gtk.MenuItem):
 
 
 class StartedMenu(Gtk.Menu):
-    """The sub-menu for a started domain"""
+    """The sub-menu for a started qube"""
 
-    def __init__(self, vm, app, icon_cache):
+    def __init__(self, vm, app, icon_cache, shutdown_failed=False):
         super().__init__()
         self.vm = vm
         self.app = app
 
-        self.add(OpenFileManagerItem(self.vm, icon_cache))
-        self.add(RunTerminalItem(self.vm, icon_cache, as_root=app.shift_pressed))
+        self.open_file_manager = OpenFileManagerItem(self.vm, icon_cache)
+        self.add(self.open_file_manager)
+        self.run_terminal = RunTerminalItem(
+            self.vm, icon_cache, as_root=app.shift_pressed
+        )
+        self.add(self.run_terminal)
 
         # Debug console for developers, troubleshooting, headless qubes
         self.debug_console = RunDebugConsoleItem(self.vm, icon_cache)
@@ -561,13 +553,37 @@ class StartedMenu(Gtk.Menu):
 
         self.add(PreferencesItem(self.vm, icon_cache))
         self.add(PauseItem(self.vm, icon_cache))
-        self.add(ShutdownItem(self.vm, icon_cache, force=app.shift_pressed))
+        self.add(
+            ShutdownItem(
+                self.vm,
+                icon_cache,
+                force=app.shift_pressed and not shutdown_failed,
+                follow_shift=not shutdown_failed,
+            )
+        )
+        if shutdown_failed:
+            self.add(ShutdownItem(self.vm, icon_cache, force=True, follow_shift=False))
+            self.add(KillItem(self.vm, icon_cache))
         if self.vm.klass != "DispVM" or not self.vm.auto_cleanup:
             self.add(RestartItem(self.vm, icon_cache, force=app.shift_pressed))
 
         self.set_reserve_toggle_size(False)
         self.debug_console_update()
         self.show_all()
+        # Keep later show_all() calls on parent menus from overriding visibility.
+        # Initialize the action contents above before managing visibility here.
+        self.open_file_manager.set_no_show_all(True)
+        self.run_terminal.set_no_show_all(True)
+        self.gui_actions_update()
+
+    def gui_actions_update(self, *_args, **_kwargs):
+        """Show GUI actions only when the qube has a usable GUI."""
+        if vm_has_gui(self.vm):
+            self.open_file_manager.show()
+            self.run_terminal.show()
+        else:
+            self.open_file_manager.hide()
+            self.run_terminal.hide()
 
     def debug_console_update(self, *_args, **_kwargs):
         # Debug console is shown only if debug property is set, no GUIVM is set
@@ -587,7 +603,7 @@ class StartedMenu(Gtk.Menu):
 
 
 class PausedMenu(Gtk.Menu):
-    """The sub-menu for a paused domain"""
+    """The sub-menu for a paused qube"""
 
     def __init__(self, vm, icon_cache):
         super().__init__()
@@ -602,7 +618,7 @@ class PausedMenu(Gtk.Menu):
 
 
 class DebugMenu(Gtk.Menu):
-    """Sub-menu providing multiple MenuItem for domain logs."""
+    """Sub-menu providing multiple MenuItem for qube logs."""
 
     def __init__(self, vm, icon_cache):
         super().__init__()
@@ -678,7 +694,7 @@ class QubesManagerItem(Gtk.MenuItem):
         hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
 
         # Icon box with fixed width
-        iconbox = Gtk.Image.new_from_icon_name("qubes-logo-icon", Gtk.IconSize.MENU)
+        iconbox = qui.decorators.create_icon("qubes-logo-icon")
         hbox.pack_start(iconbox, False, True, 6)
 
         # Name box
@@ -708,7 +724,13 @@ class DomainMenuItem(Gtk.MenuItem):
         super().__init__()
         self.vm = vm
         self.app = app
+        # Never pause or kill dom0 or this GUI domain
+        self.this_vm = self.vm is not None and (
+            getattr(self.vm, "klass", None) == "AdminVM"
+            or self.vm.name == self.app.qapp.local_name
+        )
         self.icon_cache = icon_cache
+        self.shutdown_failed = False
         self.decorator = qui.decorators.DomainDecorator(vm)
 
         # Main horizontal box
@@ -716,7 +738,7 @@ class DomainMenuItem(Gtk.MenuItem):
 
         # Icon box with fixed width
         self.iconbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        self.iconbox.set_size_request(16, 0)
+        self.iconbox.set_size_request(qui.decorators.icon_size(), 0)
         self.set_label_icon()
 
         self.hbox.pack_start(self.iconbox, False, True, 6)
@@ -748,7 +770,7 @@ class DomainMenuItem(Gtk.MenuItem):
             self.memory.update_state(header=True)
             self.show_all()  # header should always be visible
         else:
-            if self.vm.klass == "AdminVM":  # no submenu for AdminVM
+            if self.this_vm:  # no submenu for dom0 or this GUI domain
                 self.set_reserve_indicator(True)  # align with submenu triangles
             else:
                 if not state:
@@ -766,7 +788,12 @@ class DomainMenuItem(Gtk.MenuItem):
                 is_preload=is_preload,
             )
         elif state == "Running":
-            submenu = StartedMenu(self.vm, self.app, self.icon_cache)
+            submenu = StartedMenu(
+                self.vm,
+                self.app,
+                self.icon_cache,
+                shutdown_failed=self.shutdown_failed,
+            )
         elif state == "Paused":
             submenu = PausedMenu(self.vm, self.icon_cache)
         else:
@@ -795,8 +822,8 @@ class DomainMenuItem(Gtk.MenuItem):
     def update_state(self, state):
         vm_klass = getattr(self.vm, "klass", None)
 
-        if not self.vm or vm_klass == "AdminVM":
-            # it's a header or an AdminVM, no need to do anything
+        if not self.vm or self.this_vm:
+            # it's a header, dom0 or this GUI domain, no need to do anything
             return
 
         if not vm_klass:
@@ -815,7 +842,14 @@ class DomainMenuItem(Gtk.MenuItem):
             self.hide_spinner()
         else:
             self.show_spinner()
-        colormap = {"Paused": "grey", "Crashed": "red", "Transient": "red"}
+        colormap = {
+            "Paused": "grey",
+            "Crashed": "red",
+            "Transient": "red",
+            "Starting": "red",
+            "Halting": "red",
+            "NA": "red",
+        }
         if state in colormap:
             self.name.label.set_markup(
                 f"<span color='{colormap[state]}'>{self.vm.name}</span>"
@@ -842,7 +876,7 @@ class DomainMenuItem(Gtk.MenuItem):
 
 
 class DomainTray(Gtk.Application):
-    """A tray icon application listing all but halted domains. ”"""
+    """A tray icon application listing all but halted qubes. ”"""
 
     def __init__(self, app_name, qapp, dispatcher, stats_dispatcher):
         super().__init__()
@@ -854,8 +888,10 @@ class DomainTray(Gtk.Application):
         self.widget_icon.set_from_icon_name("qui-domains-scalable")
         self.widget_icon.connect("button-press-event", self.show_menu)
         self.widget_icon.set_tooltip_markup(
-            _("<b>Qubes Domains</b>\nView and manage running domains.")
+            _("<b>Qubes Domains</b>\nView and manage running qubes.")
         )
+
+        self.scale_submenu_arrows()
 
         self.tray_menu = Gtk.Menu()
         self.tray_menu.set_reserve_toggle_size(False)
@@ -883,6 +919,23 @@ class DomainTray(Gtk.Application):
         # to display debug console for all qubes
         self.expert_mode = self.qapp.domains[self.qapp.local_name].features.get(
             "expert-mode", False
+        )
+
+    @staticmethod
+    def scale_submenu_arrows():
+        """Scale the theme's submenu arrows with the DPI, like the icons."""
+        size = qui.decorators.icon_size()
+        if size == qui.decorators.BASE_ICON_SIZE:
+            return
+        px = f"{size}px"
+        provider = Gtk.CssProvider()
+        provider.load_from_data(
+            f"menuitem > arrow {{ min-width: {px}; min-height: {px}; }}".encode()
+        )
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
         )
 
     def register_events(self):
@@ -920,11 +973,19 @@ class DomainTray(Gtk.Application):
         self.dispatcher.add_handler(
             "domain-feature-delete:updates-available", self.feature_change
         )
+        self.dispatcher.add_handler(
+            "property-set:active_template", self.property_change
+        )
+        self.dispatcher.add_handler(
+            "property-reset:active_template", self.property_change
+        )
+        self.dispatcher.add_handler("property-set:template", self.property_change)
         self.dispatcher.add_handler("property-set:netvm", self.property_change)
         self.dispatcher.add_handler("property-set:label", self.property_change)
 
         self.dispatcher.add_handler("property-set:debug", self.debug_change)
         self.dispatcher.add_handler("property-set:guivm", self.debug_change)
+        self.dispatcher.add_handler("property-reset:guivm", self.debug_change)
         self.dispatcher.add_handler("domain-feature-set:gui", self.debug_change)
         self.dispatcher.add_handler("domain-feature-delete:gui", self.debug_change)
         self.dispatcher.add_handler("domain-feature-set:expert-mode", self.debug_change)
@@ -946,16 +1007,22 @@ class DomainTray(Gtk.Application):
 
     def debug_change(self, vm, *_args, **_kwargs):
         if vm == self.qapp.local_name:
+            # expert-mode of the GUI domain applies to all rows
             self.expert_mode = self.qapp.domains[self.qapp.local_name].features.get(
                 "expert-mode", False
             )
             vms = self.menu_items
-        else:
+        elif vm in self.menu_items:
+            # only this qube's row, a set to reuse the loop below
             vms = {vm}
+        else:
+            # no row, such as RemoteVM
+            return
         for menu in vms:
             submenu = self.menu_items[menu].get_submenu()
             if isinstance(submenu, StartedMenu):
                 submenu.debug_console_update()
+                submenu.gui_actions_update()
 
     def show_menu(self, _unused, event):
         self.shift_pressed = False
@@ -1026,7 +1093,7 @@ class DomainTray(Gtk.Application):
 
     def do_unpause_all(self, _vm, *_args, **_kwargs):
         for vm_name in self.menu_items:
-            if vm_name == "dom0" or getattr(
+            if vm_name in ("dom0", self.qapp.local_name) or getattr(
                 self.qapp.domains[vm_name], "is_preload", False
             ):
                 continue
@@ -1045,7 +1112,11 @@ class DomainTray(Gtk.Application):
     def have_running_and_all_are_paused(self):
         found_paused = False
         for vm in self.qapp.domains:
-            if vm.klass == "AdminVM" or getattr(vm, "is_preload", False):
+            if (
+                vm.klass == "AdminVM"
+                or vm.name == self.qapp.local_name
+                or getattr(vm, "is_preload", False)
+            ):
                 continue
             if vm.is_running() and vm.is_paused():
                 # a running that is paused
@@ -1072,16 +1143,14 @@ class DomainTray(Gtk.Application):
         if vm.klass == "RemoteVM":
             return
 
-        state = STATE_DICTIONARY.get(event)
-        if not state:
-            try:
-                state = vm.get_power_state()
-            except exc.QubesException:
-                # VM might have been already destroyed
-                if vm not in self.qapp.domains:
-                    return
-                # or we might not have permission to access its power state
-                state = "Halted"
+        try:
+            state = vm.get_power_state()
+        except exc.QubesException:
+            # VM might have been already destroyed
+            if vm not in self.qapp.domains:
+                return
+            # or we might not have permission to access its power state
+            state = "NA"
 
         domain_item = DomainMenuItem(vm, self, self.icon_cache, state=state)
         if not event:  # menu item creation at widget start; we can assume
@@ -1109,10 +1178,17 @@ class DomainTray(Gtk.Application):
     def property_change(self, vm, event, *_args, **_kwargs):
         if vm not in self.menu_items:
             return
+        item = self.menu_items[vm]
         if event == "property-set:netvm":
-            self.menu_items[vm].name.update_tooltip(netvm_changed=True)
+            item.name.update_tooltip(netvm_changed=True)
         elif event == "property-set:label":
-            self.menu_items[vm].set_label_icon()
+            item.set_label_icon()
+        elif event in [
+            "property-set:active_template",
+            "property-reset:active_template",
+            "property-set:template",
+        ]:
+            item.name.update_template()
 
     def feature_change(self, vm, *_args, **_kwargs):
         if vm not in self.menu_items:
@@ -1175,14 +1251,16 @@ class DomainTray(Gtk.Application):
                 return
             item = self.menu_items[vm]
 
-        if event in STATE_DICTIONARY:
-            state = STATE_DICTIONARY[event]
-        else:
-            try:
-                state = vm.get_power_state()
-            except Exception:  # pylint: disable=broad-except
-                # it's a fragile DispVM
-                state = "Transient"
+        try:
+            state = vm.get_power_state()
+        except Exception:  # pylint: disable=broad-except
+            # it's a fragile DispVM
+            state = "NA"
+
+        if event == "domain-shutdown-failed":
+            item.shutdown_failed = True
+        elif event in ("domain-start", "domain-pre-start", "domain-shutdown"):
+            item.shutdown_failed = False
 
         item.update_state(state)
 
@@ -1287,11 +1365,19 @@ class DomainTray(Gtk.Application):
         self.dispatcher.remove_handler(
             "domain-feature-delete:updates-available", self.feature_change
         )
+        self.dispatcher.remove_handler(
+            "property-set:active_template", self.property_change
+        )
+        self.dispatcher.remove_handler(
+            "property-reset:active_template", self.property_change
+        )
+        self.dispatcher.remove_handler("property-set:template", self.property_change)
         self.dispatcher.remove_handler("property-set:netvm", self.property_change)
         self.dispatcher.remove_handler("property-set:label", self.property_change)
 
         self.dispatcher.remove_handler("property-set:debug", self.debug_change)
         self.dispatcher.remove_handler("property-set:guivm", self.debug_change)
+        self.dispatcher.remove_handler("property-reset:guivm", self.debug_change)
         self.dispatcher.remove_handler("domain-feature-set:gui", self.debug_change)
         self.dispatcher.remove_handler("domain-feature-delete:gui", self.debug_change)
         self.dispatcher.remove_handler(

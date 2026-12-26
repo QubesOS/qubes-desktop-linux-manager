@@ -85,7 +85,11 @@ class OpenDialogHandler:
         self.file_list.connect("row-activated", self._ok)
 
         # populate dialog
-        for file in self.policy_client.policy_list():
+        try:
+            files = self.policy_client.policy_list()
+        except (PolicyAdminException, subprocess.CalledProcessError):
+            files = []
+        for file in files:
             self.file_list.add(FileListBoxRow(file))
 
         self.file_list.show_all()
@@ -587,13 +591,17 @@ class PolicyEditor(Gtk.Application):
                 StringPolicy(policy={"__main__": line}).rules
             except PolicySyntaxError as ex:
                 msg = str(ex).split(":", 2)[-1]
+                if "#" in line:
+                    msg += " (comments must be on a separate line)"
                 msg = html.escape(msg, quote=True)
                 errors.append("<b>Line " + str(lineno + 1) + "</b>:" + msg)
 
         if errors:
             self.error_info.get_style_context().remove_class("error_ok")
             self.error_info.get_style_context().add_class("error_bad")
-            self.error_info.set_markup("<b>Errors found:</b>\n" + "\n".join(errors))
+            self.error_info.set_markup(
+                "<b>Policy cannot be saved due to errors:</b>\n" + "\n".join(errors)
+            )
         else:
             self.error_info.get_style_context().remove_class("error_bad")
             self.error_info.get_style_context().add_class("error_ok")

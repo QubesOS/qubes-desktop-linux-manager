@@ -66,7 +66,10 @@ def test_preload_handler(
 
     # Start available but unchecked.
     assert preload_dispvm_spin_check.is_sensitive()
-    assert preload_dispvm_spin.get_value_as_int() == 0
+    assert (
+        preload_dispvm_spin.get_value_as_int()
+        == disposables_handler.preload_handler.UNSET_MAX
+    )
     assert not preload_dispvm_spin.is_sensitive()
     assert preload_dispvm_threshold_spin.is_sensitive()
     assert preload_dispvm_threshold_spin.get_value_as_int() == default_threshold
@@ -78,6 +81,8 @@ def test_preload_handler(
         preload_dispvm_spin.get_value_as_int()
         == disposables_handler.preload_handler.DEFAULT_MAX
     )
+    preload_dispvm_spin.set_value(disposables_handler.preload_handler.UNSET_MAX)
+    assert preload_dispvm_spin.get_value_as_int() == 0
 
     # check that reset works
     preload_dispvm_spin.set_value(9)
@@ -85,7 +90,10 @@ def test_preload_handler(
     disposables_handler.defdispvm_handler.model.select_value("None")
     disposables_handler.reset()
     assert preload_dispvm_spin_check.is_sensitive()
-    assert preload_dispvm_spin.get_value_as_int() == 0
+    assert (
+        preload_dispvm_spin.get_value_as_int()
+        == disposables_handler.preload_handler.UNSET_MAX
+    )
     assert not preload_dispvm_spin.is_sensitive()
     assert preload_dispvm_threshold_spin.is_sensitive()
     assert preload_dispvm_threshold_spin.get_value_as_int() == default_threshold
@@ -166,6 +174,21 @@ def test_preload_handler(
     assert preload_dispvm_threshold_spin.get_value_as_int() == default_threshold
 
 
+@patch("qubes_config.global_config.disposables.get_feature")
+def test_preload_handler_loads_zero_unchanged(
+    mock_get, real_builder, test_qapp, test_policy_manager
+):
+    mock_get.side_effect = lambda _vm, feature, *_args: (
+        "0" if feature == "preload-dispvm-max" else None
+    )
+    disposables_handler = DisposablesHandler(
+        test_qapp, test_policy_manager, real_builder
+    )
+    preload_handler = disposables_handler.preload_handler
+    assert preload_handler.preload_dispvm_spin.get_value_as_int() == 0
+    assert disposables_handler.get_unsaved() == ""
+
+
 def test_dvm_list(real_builder, test_qapp, test_policy_manager):
     test_qapp._qubes["default-dvm"].features["preload-dispvm-max"] = 9
     test_qapp._qubes["test-alt-dvm"].features["preload-dispvm-max"] = 42
@@ -200,6 +223,43 @@ def test_dvm_list(real_builder, test_qapp, test_policy_manager):
         )
 
     assert found_default
+
+
+def test_disposables_exception_rows_include_named_disposables(
+    real_builder, test_qapp, test_policy_manager
+):
+    test_qapp._qubes["volatile-disp"] = MockQube(
+        name="volatile-disp",
+        qapp=test_qapp,
+        klass="DispVM",
+        template="default-dvm",
+    )
+    test_qapp._qubes["volatile-disp"].properties["auto_cleanup"].value = True
+    test_qapp.update_vm_calls()
+
+    disposables_handler = DisposablesHandler(
+        test_qapp, test_policy_manager, real_builder
+    )
+
+    default_dvm = test_qapp.domains["default-dvm"]
+    named_dispvm = test_qapp.domains["test-disp"]
+    volatile_dispvm = test_qapp.domains["volatile-disp"]
+    regular_appvm = test_qapp.domains["test-vm"]
+
+    assert disposables_handler.defdispvm_handler.model.is_vm_available(default_dvm)
+    assert not disposables_handler.defdispvm_handler.model.is_vm_available(named_dispvm)
+
+    for handler in (
+        disposables_handler.open_in_dvm_handler,
+        disposables_handler.openurl_handler,
+    ):
+        handler.list_handler.add_button.clicked()
+        row = next(row for row in handler.list_handler.current_rows if row.editing)
+
+        assert row.target_widget.model.is_vm_available(default_dvm)
+        assert row.target_widget.model.is_vm_available(named_dispvm)
+        assert not row.target_widget.model.is_vm_available(volatile_dispvm)
+        assert not row.target_widget.model.is_vm_available(regular_appvm)
 
 
 def test_dispvm_change(real_builder, test_qapp, test_policy_manager):

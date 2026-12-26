@@ -27,6 +27,7 @@ Use generate_wrapper_widget to get a wrapped widget.
 import asyncio
 import functools
 import pathlib
+import time
 from typing import Iterable, Callable, Optional, List
 
 import qubesadmin
@@ -39,7 +40,6 @@ gi.require_version("Gtk", "3.0")  # isort:skip
 from gi.repository import Gtk, GdkPixbuf, GLib  # isort:skip
 
 from . import backend
-import time
 
 
 def load_icon(icon_name: str, backup_name: str, size: int = 24):
@@ -206,6 +206,21 @@ class InfoHeader(Gtk.Label, ActionableWidget):
         self.actionable = False
 
 
+NO_RUNNING_QUBES = "No running qubes"
+NO_DISPVM_TEMPLATES = "No disposable templates"
+
+
+class EmptyInfo(Gtk.Label, ActionableWidget):
+    """Greyed-out note that a section has no items."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.set_text(text)
+        self.get_style_context().add_class("empty_info")
+        self.set_halign(Gtk.Align.START)
+        self.actionable = False
+
+
 class SeparatorItem(Gtk.Separator, ActionableWidget):
     """Separator item"""
 
@@ -248,7 +263,7 @@ class AttachWidget(ActionableWidget, VMWithIcon):
             self.actionable = False
 
     async def widget_action(self, *_args):
-        self.device.attach_to_vm(self.vm)
+        await asyncio.to_thread(self.device.attach_to_vm, self.vm)
 
 
 class DetachWidget(ActionableWidget, SimpleActionWidget):
@@ -260,7 +275,7 @@ class DetachWidget(ActionableWidget, SimpleActionWidget):
         self.device = device
 
     async def widget_action(self, *_args):
-        self.device.detach_from_vm(self.vm, False)
+        await asyncio.to_thread(self.device.detach_from_vm, self.vm, False)
 
 
 class DetachWithWidget(ActionableWidget, SimpleActionWidget):
@@ -279,7 +294,7 @@ class DetachWithWidget(ActionableWidget, SimpleActionWidget):
         self.device = device
 
     async def widget_action(self, *_args):
-        self.device.detach_from_vm(self.vm, True)
+        await asyncio.to_thread(self.device.detach_from_vm, self.vm, True)
 
 
 class DetachAndShutdownWidget(ActionableWidget, SimpleActionWidget):
@@ -293,8 +308,8 @@ class DetachAndShutdownWidget(ActionableWidget, SimpleActionWidget):
         self.device = device
 
     async def widget_action(self, *_args):
-        self.device.detach_from_vm(self.vm, True)
-        self.vm.vm_object.shutdown()
+        await asyncio.to_thread(self.device.detach_from_vm, self.vm, True)
+        await asyncio.to_thread(self.vm.vm_object.shutdown)
 
 
 class DetachAndAttachWidget(ActionableWidget, VMWithIcon):
@@ -307,8 +322,8 @@ class DetachAndAttachWidget(ActionableWidget, VMWithIcon):
 
     async def widget_action(self, *_args):
         for vm in self.device.attachments:
-            self.device.detach_from_vm(vm, True)
-        self.device.attach_to_vm(self.vm)
+            await asyncio.to_thread(self.device.detach_from_vm, vm, True)
+        await asyncio.to_thread(self.device.attach_to_vm, self.vm)
 
 
 class AttachDisposableWidget(ActionableWidget, VMWithIcon):
@@ -321,9 +336,9 @@ class AttachDisposableWidget(ActionableWidget, VMWithIcon):
 
     async def widget_action(self, *_args):
         new_dispvm = qubesadmin.vm.DispVM.from_appvm(self.vm.vm_object.app, self.vm)
-        new_dispvm.start()
+        await asyncio.to_thread(new_dispvm.start)
 
-        self.device.attach_to_vm(backend.VM(new_dispvm))
+        await asyncio.to_thread(self.device.attach_to_vm, backend.VM(new_dispvm))
 
 
 class DetachAndAttachDisposableWidget(ActionableWidget, VMWithIcon):
@@ -335,11 +350,11 @@ class DetachAndAttachDisposableWidget(ActionableWidget, VMWithIcon):
         self.device = device
 
     async def widget_action(self, *_args):
-        self.device.detach_from_vm(self.vm)
+        await asyncio.to_thread(self.device.detach_from_vm, self.vm)
         new_dispvm = qubesadmin.vm.DispVM.from_appvm(self.vm.vm_object.app, self.vm)
-        new_dispvm.start()
+        await asyncio.to_thread(new_dispvm.start)
 
-        self.device.attach_to_vm(backend.VM(new_dispvm))
+        await asyncio.to_thread(self.device.attach_to_vm, backend.VM(new_dispvm))
 
 
 class ToggleFeatureItem(ActionableWidget, SimpleActionWidget):
@@ -380,7 +395,7 @@ class StartUSBVM(ActionableWidget, SimpleActionWidget):
         self.usbvm = usbvm
 
     async def widget_action(self, *_args):
-        self.usbvm.vm_object.start()
+        await asyncio.to_thread(self.usbvm.vm_object.start)
 
 
 #### Configuration-related actions
@@ -447,6 +462,38 @@ class GlobalAttachmentWidget(ActionableWidget, SimpleActionWidget):
 
     async def widget_action(self, *_args):
         await asyncio.create_subprocess_exec("qubes-global-config", "-o", "attachments")
+
+
+class InputDeviceWarning(ActionableWidget, SimpleActionWidget):
+    """
+    Warn against attaching an input device to a qube; open input proxy settings
+    """
+
+    def __init__(self, variant: str = "dark"):
+        super().__init__(
+            "settings",
+            "<b>Do not attach input devices directly to qubes.</b>\n"
+            "Use the input proxy instead: click here to open its settings.",
+            variant,
+        )
+
+    async def widget_action(self, *_args):
+        await asyncio.create_subprocess_exec("qubes-global-config", "-o", "usb")
+
+
+class AttachAnywayWidget(ActionableWidget, SimpleActionWidget):
+    """Submenu with the usual attach options, for input-only devices"""
+
+    def __init__(self, attach_widgets: List[ActionableWidget], variant: str = "dark"):
+        super().__init__("qui-red-warn", "Attach anyway (unsafe)...", variant)
+        self.text_label.get_style_context().add_class("dangerous_item")
+        self.attach_widgets = attach_widgets
+
+    def get_child_widgets(self):
+        return self.attach_widgets
+
+    async def widget_action(self, *_args):
+        """No-op, only shows child item."""
 
 
 class GlobalSettingsWidget(ActionableWidget, SimpleActionWidget):
@@ -603,6 +650,22 @@ class MainDeviceWidget(ActionableWidget, Gtk.Grid):
                     yield DetachWithWidget(vm, self.device, self.variant)
             yield SeparatorItem()
 
+        attach_widgets = self._attach_widgets(
+            attached_vms, assigned_vms, other_vms, disp_vm_templates
+        )
+        if self.device.is_input_only:
+            yield InputDeviceWarning(self.variant)
+            yield AttachAnywayWidget(list(attach_widgets), self.variant)
+        else:
+            yield from attach_widgets
+
+        yield DeviceSettingsWidget(self.device, self.variant)
+
+    def _attach_widgets(
+        self, attached_vms, assigned_vms, other_vms, disp_vm_templates
+    ) -> Iterable[ActionableWidget]:
+        """Widgets that attach the device to a qube."""
+        if attached_vms:
             if assigned_vms:
                 yield InfoHeader("Detach and attach to preferred qube:")
                 for vm in assigned_vms:
@@ -612,6 +675,8 @@ class MainDeviceWidget(ActionableWidget, Gtk.Grid):
 
             for vm in other_vms:
                 yield DetachAndAttachWidget(vm, self.device, self.variant)
+            if not other_vms:
+                yield EmptyInfo(NO_RUNNING_QUBES)
 
             yield SeparatorItem()
 
@@ -619,6 +684,8 @@ class MainDeviceWidget(ActionableWidget, Gtk.Grid):
 
             for vm in disp_vm_templates:
                 yield DetachAndAttachDisposableWidget(vm, self.device, self.variant)
+            if not disp_vm_templates:
+                yield EmptyInfo(NO_DISPVM_TEMPLATES)
 
         else:
             if assigned_vms:
@@ -629,6 +696,8 @@ class MainDeviceWidget(ActionableWidget, Gtk.Grid):
             yield InfoHeader("Attach to qube:")
             for vm in other_vms:
                 yield AttachWidget(vm, self.device)
+            if not other_vms:
+                yield EmptyInfo(NO_RUNNING_QUBES)
 
             yield SeparatorItem()
 
@@ -636,8 +705,8 @@ class MainDeviceWidget(ActionableWidget, Gtk.Grid):
 
             for vm in disp_vm_templates:
                 yield AttachDisposableWidget(vm, self.device, self.variant)
-
-        yield DeviceSettingsWidget(self.device, self.variant)
+            if not disp_vm_templates:
+                yield EmptyInfo(NO_DISPVM_TEMPLATES)
 
 
 def generate_wrapper_widget(

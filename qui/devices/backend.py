@@ -17,7 +17,7 @@
 #
 # You should have received a copy of the GNU Lesser General Public License along
 # with this program; if not, see <http://www.gnu.org/licenses/>.
-from typing import Set, Dict, Optional, List
+from typing import Set, Optional, List
 
 import qubesadmin
 import qubesadmin.exc
@@ -157,8 +157,15 @@ class VM:
             self._devices_denied = DeviceInterface.from_str_bulk(
                 self._vm.devices_denied
             )
-        except AttributeError:
+        except (AttributeError, qubesadmin.exc.QubesException):
             self._devices_denied = []
+
+
+INPUT_CATEGORIES = (
+    DeviceCategory.Keyboard,
+    DeviceCategory.Mouse,
+    DeviceCategory.Input,
+)
 
 
 class Device:
@@ -168,19 +175,17 @@ class Device:
 
     def __init__(self, dev: qubesadmin.devices.DeviceInfo, gtk_app: Gtk.Application):
         self.gtk_app: Gtk.Application = gtk_app
-        self._dev: qubesadmin.devices.DeviceInfo = dev
         self.__hash = hash(dev)
         self._port: str = str(dev.port)
         self._interfaces = dev.interfaces
         # Monotonic connection timestamp only for new devices
         self.connection_timestamp: float = None
 
-        self._dev_name: str = getattr(dev, "description", "unknown")
-        if dev.devclass == "block" and "size" in getattr(dev, "data", {}):
-            self._dev_name += " (" + size_to_human(int(dev.data["size"])) + ")"
+        self._dev_name: str = ""
+        self._description: str = ""
+        self.update_description(dev)
 
         self._ident: str = getattr(dev, "port_id", "unknown")
-        self._description: str = getattr(dev, "description", "unknown")
         self._devclass: str = getattr(dev, "devclass", "unknown")
 
         for interface in dev.interfaces:
@@ -192,7 +197,6 @@ class Device:
 
         self._category: DeviceCategory = main_category
 
-        self._data: Dict = getattr(dev, "data", {})
         self._device_id = getattr(dev, "device_id", "*")
         self.options = {}
         self.parent = str(getattr(dev, "parent_device", None) or "")
@@ -230,6 +234,14 @@ class Device:
                     except ValueError:
                         # malformed options, ignore them
                         pass
+
+    def update_description(self, dev: qubesadmin.devices.DeviceInfo):
+        """Set name and description from device info (they can change while
+        the device stays on the same port, e.g. a renamed dm device)."""
+        self._dev_name = getattr(dev, "description", "unknown")
+        if dev.devclass == "block" and "size" in getattr(dev, "data", {}):
+            self._dev_name += " (" + size_to_human(int(dev.data["size"])) + ")"
+        self._description = getattr(dev, "description", "unknown")
 
     def __str__(self):
         return self._dev_name
@@ -294,6 +306,14 @@ class Device:
             case DeviceCategory.Bluetooth:
                 return "bluetooth"
         return ""
+
+    @property
+    def is_input_only(self) -> bool:
+        """True if every interface of the device is a keyboard, mouse or other
+        input interface."""
+        return bool(self._interfaces) and all(
+            interface.category in INPUT_CATEGORIES for interface in self._interfaces
+        )
 
     @property
     def backend_domain(self) -> Optional[VM]:

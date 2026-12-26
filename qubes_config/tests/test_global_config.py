@@ -25,7 +25,7 @@
 from collections.abc import Iterator
 from contextlib import ExitStack
 import time
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -433,3 +433,109 @@ def test_failed_preload_retries_on_visit(clipboard_app: GlobalConfig) -> None:
 
     app.scroll_to_location("basics")
     assert isinstance(app.get_current_page(), BasicSettingsHandler)
+
+
+def click_spin_button(spin_button: Gtk.SpinButton, direction: Gtk.SpinType):
+    # GTK parses the text before each step
+    spin_button.update()
+    spin_button.spin(direction, 0)
+
+
+@patch("qubes_config.global_config.global_config.show_error")
+def test_global_config_clipboard_size_plus(
+    mock_error: Mock, clipboard_app: GlobalConfig, test_qapp: QubesTest
+) -> None:
+    app = clipboard_app
+    handler = app.handlers["clipboard"]
+    assert isinstance(handler, ClipboardHandler)
+    text_spin = handler.text_size_spin
+    image_spin = handler.image_size_spin
+    assert "64 kB" in text_spin.get_text()
+    assert "32 MiB" in image_spin.get_text()
+
+    # PyGObject reports handler exceptions to sys.excepthook
+    with patch("sys.excepthook") as mock_hook:
+        click_spin_button(text_spin, Gtk.SpinType.STEP_FORWARD)
+        image_spin.update()
+        image_text = image_spin.get_text()
+        click_spin_button(image_spin, Gtk.SpinType.STEP_FORWARD)
+
+    mock_hook.assert_not_called()
+    assert text_spin.get_text() == "65 kB"
+    assert "32 MiB" in image_text
+    assert image_spin.get_text() == "33 MiB"
+
+    with patch(
+        "qubes_config.global_config.basics_handler.apply_feature_change"
+    ) as mock_apply:
+        handler.save()
+    mock_apply.assert_any_call(
+        test_qapp.domains["dom0"], "gui-default-max-clipboard-size", 65000
+    )
+    mock_apply.assert_any_call(
+        test_qapp.domains["dom0"],
+        "gui-default-max-clipboard-image-size",
+        33 * 1024 * 1024,
+    )
+
+    mock_error.assert_not_called()
+
+
+@patch("qubes_config.global_config.global_config.show_error")
+def test_global_config_clipboard_size_minus(
+    mock_error: Mock, clipboard_app: GlobalConfig, test_qapp: QubesTest
+) -> None:
+    app = clipboard_app
+    handler = app.handlers["clipboard"]
+    assert isinstance(handler, ClipboardHandler)
+
+    for spin_button, decreased in (
+        (handler.text_size_spin, "63 kB"),
+        (handler.image_size_spin, "31 MiB"),
+    ):
+        adjustment = spin_button.get_adjustment()
+        assert adjustment.get_value() > adjustment.get_lower()
+        click_spin_button(spin_button, Gtk.SpinType.STEP_BACKWARD)
+        assert spin_button.get_text() == decreased
+
+    with patch(
+        "qubes_config.global_config.basics_handler.apply_feature_change"
+    ) as mock_apply:
+        handler.save()
+    mock_apply.assert_any_call(
+        test_qapp.domains["dom0"], "gui-default-max-clipboard-size", 63000
+    )
+    mock_apply.assert_any_call(
+        test_qapp.domains["dom0"],
+        "gui-default-max-clipboard-image-size",
+        31 * 1024 * 1024,
+    )
+
+    mock_error.assert_not_called()
+
+
+@patch("qubes_config.global_config.global_config.show_error")
+def test_global_config_clipboard_alignment(
+    mock_error: Mock, clipboard_app: GlobalConfig
+) -> None:
+    app = clipboard_app
+    handler = app.handlers["clipboard"]
+    assert isinstance(handler, ClipboardHandler)
+    widgets = (
+        handler.copy_combo,
+        handler.paste_combo,
+        handler.text_size_spin,
+        handler.image_size_spin,
+    )
+    minimum = app.main_window.get_preferred_width().minimum_width
+    # 921 px is the width on a 1024 px screen
+    for width in (minimum, 921, 1000, 1100, 1280):
+        allocation = app.main_window.get_allocation()
+        allocation.width = max(width, minimum)
+        app.main_window.size_allocate(allocation)
+        starts = {
+            widget.translate_coordinates(app.main_window, 0, 0)[0] for widget in widgets
+        }
+        assert len(starts) == 1, (width, starts)
+
+    mock_error.assert_not_called()

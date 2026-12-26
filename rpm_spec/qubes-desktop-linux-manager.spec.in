@@ -46,6 +46,7 @@ BuildRequires:  make
 BuildRequires:  python%{python3_pkgversion}-devel
 BuildRequires:  python%{python3_pkgversion}-setuptools
 BuildRequires:  gettext
+BuildRequires:  systemd-rpm-macros
 
 Requires:  python%{python3_pkgversion}-setuptools
 %if 0%{?fedora} < 42
@@ -57,7 +58,9 @@ Requires:  python%{python3_pkgversion}-inotify
 Requires:  libappindicator-gtk3
 Requires:  python%{python3_pkgversion}-systemd
 Requires:  gtk3
-Requires:  python%{python3_pkgversion}-qubesadmin >= 4.3.19
+Requires:  python%{python3_pkgversion}-qubesadmin >= 4.4.3
+Requires:  python%{python3_pkgversion}-ansible-runner
+Requires:  qubes-ansible
 # FIXME: we need some way for applying updates from GUI VM
 #Requires:  qubes-mgmt-salt-dom0-update >= 4.0.5
 Requires:  qubes-artwork >= 4.1.5
@@ -65,6 +68,7 @@ Requires:  qubes-artwork >= 4.1.5
 Requires:  xhost
 Requires:  gtksourceview4
 Requires:  gnome-icon-theme
+Requires:  python3-ansible-runner
 
 Provides:   qui = %{version}-%{release}
 Obsoletes:  qui < 4.0.0
@@ -81,7 +85,7 @@ A collection of GUI application for enhancing the Qubes UX.
 
 %install
 %py3_install
-make install DESTDIR=$RPM_BUILD_ROOT
+make install DESTDIR=$RPM_BUILD_ROOT USERUNITDIR=%{_userunitdir}
 
 %post
 touch --no-create %{_datadir}/icons/Adwaita &>/dev/null || :
@@ -91,6 +95,7 @@ if [ $1 -eq 0 ]; then
     touch --no-create %{_datadir}/icons/Adwaita &>/dev/null || :
     gtk-update-icon-cache %{_datadir}/icons/Adwaita &>/dev/null || :
 fi
+%systemd_user_postun_with_restart qubes-widget@qui-domains.service qubes-widget@qui-devices.service qubes-widget@qui-disk-space.service qubes-widget@qui-clipboard.service qubes-widget@qui-updates.service
 
 %posttrans
 gtk-update-icon-cache %{_datadir}/icons/Adwaita &>/dev/null || :
@@ -166,6 +171,7 @@ gtk-update-icon-cache %{_datadir}/icons/Adwaita &>/dev/null || :
 %{python3_sitelib}/qubes_config/__pycache__/*
 %{python3_sitelib}/qubes_config/global_config/__init__.py
 %{python3_sitelib}/qubes_config/global_config/__pycache__/*
+%{python3_sitelib}/qubes_config/global_config/ansible_handler.py
 %{python3_sitelib}/qubes_config/global_config/basics_handler.py
 %{python3_sitelib}/qubes_config/global_config/conflict_handler.py
 %{python3_sitelib}/qubes_config/global_config/device_attachments.py
@@ -230,7 +236,7 @@ gtk-update-icon-cache %{_datadir}/icons/Adwaita &>/dev/null || :
 /usr/share/icons/Adwaita/22x22/status/outdated.png
 /usr/share/applications/qubes-update-gui.desktop
 /usr/bin/widget-wrapper
-/lib/systemd/user/qubes-widget@.service
+%{_userunitdir}/qubes-widget@.service
 /usr/share/locale/en/LC_MESSAGES/desktop-linux-manager.mo
 /usr/share/locale/pl/LC_MESSAGES/desktop-linux-manager.mo
 
@@ -304,6 +310,7 @@ gtk-update-icon-cache %{_datadir}/icons/Adwaita &>/dev/null || :
 /usr/share/icons/hicolor/scalable/apps/qubes-expander-shown-black.svg
 /usr/share/icons/hicolor/scalable/apps/qubes-expander-shown-white.svg
 /usr/share/icons/hicolor/scalable/apps/qubes-icon-add.svg
+/usr/share/icons/hicolor/scalable/apps/qubes-icon-download.svg
 /usr/share/icons/hicolor/scalable/apps/qubes-icon-edit.svg
 /usr/share/icons/hicolor/scalable/apps/qubes-icon-remove.svg
 /usr/share/icons/hicolor/scalable/apps/qubes-global-config.svg

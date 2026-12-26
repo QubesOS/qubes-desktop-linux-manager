@@ -30,19 +30,10 @@ import time
 
 import importlib.resources
 
-import qubesadmin
-import qubesadmin.exc
-import qubesadmin.events
-import qubesadmin.tests
-import qubesadmin.tests.mock_app
-
-import qui
-import qui.utils
-
 import gi
 
 gi.require_version("Gtk", "3.0")  # isort:skip
-from gi.repository import Gtk, Gdk, Gio  # isort:skip
+from gi.repository import Gtk, Gdk, Gio, GLib  # isort:skip
 
 try:
     from gi.events import GLibEventLoopPolicy
@@ -53,6 +44,15 @@ except ImportError:
 
     gbulb.install()
 
+import qubesadmin
+import qubesadmin.exc
+import qubesadmin.events
+import qubesadmin.tests
+import qubesadmin.tests.mock_app
+
+import qui
+import qui.utils
+
 from qui.devices import backend
 from qui.devices import actionable_widgets
 
@@ -62,6 +62,9 @@ import gettext
 
 t = gettext.translation("desktop-linux-manager", fallback=True)
 _ = t.gettext
+
+
+MIC_ID = "mic:dom0:mic:dom0:mic::m000000"
 
 
 class DeviceMenu(Gtk.Menu):
@@ -137,12 +140,16 @@ class DevicesTray(Gtk.Application):
                 "device-removed:" + devclass, self.device_removed
             )
             self.dispatcher.add_handler(
+                "device-list-change:" + devclass, self.device_list_changed
+            )
+            self.dispatcher.add_handler(
                 "device-assign:" + devclass, self.device_assigned
             )
             self.dispatcher.add_handler(
                 "device-unassign:" + devclass, self.device_unassigned
             )
 
+        self.dispatcher.add_handler("connection-established", self.refresh_all)
         self.dispatcher.add_handler("device-assign:pci", self.pci_action)
         self.dispatcher.add_handler("device-unassign:pci", self.pci_action)
         self.dispatcher.add_handler("domain-pre-delete", self.remove_domain_item)
@@ -151,6 +158,17 @@ class DevicesTray(Gtk.Application):
         self.dispatcher.add_handler("domain-start-failed", self.vm_shutdown)
         self.dispatcher.add_handler("domain-start", self.vm_start)
         self.dispatcher.add_handler("domain-unpaused", self.vm_unpaused)
+        self.dispatcher.add_handler("audio-input-blocked", self.audio_input_blocked)
+
+        for action_name, with_camera in (
+            ("attach-mic", False),
+            ("attach-mic-with-camera", True),
+        ):
+            attach_mic_action = Gio.SimpleAction.new(
+                action_name, GLib.VariantType.new("s")  # pylint: disable=no-member
+            )
+            attach_mic_action.connect("activate", self.do_attach_mic, with_camera)
+            self.add_action(attach_mic_action)
 
         self.dispatcher.add_handler(
             "property-set:template_for_dispvms", self.vm_dispvm_template_change
@@ -251,6 +269,25 @@ class DevicesTray(Gtk.Application):
             oldvalue="",
         )
 
+    def refresh_all(self, _subject, _event, **_kwargs):
+        """Reload all VM and device data. Events sent before the events
+        connection was made are lost, so the data read at startup may be stale.
+        """
+        old_devices = self.devices
+        self.devices = {}
+        self.vms.clear()
+        self.dispvm_templates.clear()
+        self.active_usbvms.clear()
+        self.dormant_usbvms.clear()
+        self.cameras_to_hide = []
+
+        self.initialize_vm_data()
+        self.initialize_dev_data()
+        for dev_id, dev in self.devices.items():
+            if dev_id in old_devices:
+                dev.connection_timestamp = old_devices[dev_id].connection_timestamp
+        self.initialize_features()
+
     def initialize_vm_data(self):
         for vm in self.qapp.domains:
             wrapped_vm = backend.VM(vm)
@@ -289,7 +326,7 @@ class DevicesTray(Gtk.Application):
         # connect with mic
         mic_feature = vm.features.get(backend.FEATURE_ATTACH_WITH_MIC, "").split(" ")
         if dev_id in mic_feature:
-            microphone = self.devices.get("mic:dom0:mic:dom0:mic::m000000", None)
+            microphone = self.devices.get(MIC_ID, None)
             microphone.devices_to_attach_with_me.append(dev)
             dev.devices_to_attach_with_me = [microphone]
 
@@ -301,6 +338,20 @@ class DevicesTray(Gtk.Application):
         )
 
         self._update_queue(vm, dev_id, dev.device_class)
+
+    def device_list_changed(self, vm, event, **_kwargs):
+        # a device can change its description without leaving its port
+        # (e.g. a renamed dm device), which fires no device-added
+        devclass = event.split(":", 1)[1]
+        try:
+            exposed = list(vm.devices[devclass].get_exposed_devices())
+        except qubesadmin.exc.QubesException:
+            # we have no permission to access VM's devices
+            return
+        for device in exposed:
+            dev = self.devices.get(backend.Device.id_from_device(device))
+            if dev is not None:
+                dev.update_description(device)
 
     def device_removed(self, vm, _event, port):
         for potential_dev_id, potential_dev in self.devices.items():
@@ -315,7 +366,7 @@ class DevicesTray(Gtk.Application):
             # we never knew the device anyway
             return
 
-        microphone = self.devices.get("mic:dom0:mic:dom0:mic::m000000", None)
+        microphone = self.devices.get(MIC_ID, None)
 
         self.emit_notification(
             _("Device removed"),
@@ -438,7 +489,7 @@ class DevicesTray(Gtk.Application):
         add = new - old
         remove = old - new
 
-        microphone = self.devices.get("mic:dom0:mic:dom0:mic::m000000", None)
+        microphone = self.devices.get(MIC_ID, None)
 
         for dev_name in remove:
             if feature == backend.FEATURE_ATTACH_WITH_MIC:
@@ -527,7 +578,7 @@ class DevicesTray(Gtk.Application):
         """
         domains = self.qapp.domains
 
-        microphone = self.devices.get("mic:dom0:mic:dom0:mic::m000000", None)
+        microphone = self.devices.get(MIC_ID, None)
         # clear existing feature mappings
         for dev in self.devices.values():
             dev.devices_to_attach_with_me = []
@@ -670,6 +721,50 @@ class DevicesTray(Gtk.Application):
             dev.attachments.discard(wrapped_vm)
         for dev_port in devs_to_remove:
             self.device_removed(vm, None, port=dev_port)
+
+    def audio_input_blocked(self, vm, _event, **_kwargs):
+        """A qube tried to record audio, but the microphone is not attached
+        to it."""
+        microphone = self.devices.get(MIC_ID, None)
+        if microphone is None or not microphone.is_valid_for_vm(backend.VM(vm)):
+            return
+        notification = Gio.Notification.new(_("Microphone not attached"))
+        notification.set_body(
+            _(
+                "Qube <b>{}</b> tried to record audio, but the microphone is not "
+                "attached to it."
+            ).format(vm.name)
+        )
+        notification.set_icon(Gio.ThemedIcon.new("audio-input-microphone"))
+        notification.set_priority(Gio.NotificationPriority.NORMAL)
+        notification.add_button_with_target(
+            _("Attach microphone"),
+            "app.attach-mic",
+            GLib.Variant.new_string(vm.name),
+        )
+        if microphone.devices_to_attach_with_me:
+            notification.add_button_with_target(
+                _("Attach microphone and camera"),
+                "app.attach-mic-with-camera",
+                GLib.Variant.new_string(vm.name),
+            )
+        self.send_notification("mic-blocked-" + vm.name, notification)
+
+    def do_attach_mic(self, _action, parameter, with_camera=False):
+        """Attach the microphone (and its linked camera if with_camera) to the
+        qube named in the notification."""
+        microphone = self.devices.get(MIC_ID, None)
+        if microphone is None:
+            return
+        try:
+            vm = self.qapp.domains[parameter.get_string()]
+        except KeyError:
+            return
+        asyncio.create_task(
+            asyncio.to_thread(
+                microphone.attach_to_vm, backend.VM(vm), with_aux_devices=with_camera
+            )
+        )
 
     def vm_dispvm_template_change(self, vm, _event, **_kwargs):
         """Is template for dispvms property changed"""

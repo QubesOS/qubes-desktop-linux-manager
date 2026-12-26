@@ -17,6 +17,23 @@ import gettext
 t = gettext.translation("desktop-linux-manager", fallback=True)
 _ = t.gettext
 
+#: Icon pixel size at the default 96 DPI; scaled up by :func:`icon_size`.
+BASE_ICON_SIZE = 16
+
+
+def icon_size() -> int:
+    """Icon pixel size matching the current DPI-scaled text.
+
+    GTK scales fonts by the Xft DPI but loads these themed icons at a fixed
+    pixel size, so on a high-DPI display the icons stay tiny while the text
+    grows. Scale the base size by the same DPI ratio so icons track the text.
+    """
+    settings = Gtk.Settings.get_default()
+    xft_dpi = settings.get_property("gtk-xft-dpi") if settings else -1
+    # gtk-xft-dpi is the DPI times 1024, or -1 when unset.
+    dpi = xft_dpi / 1024 if xft_dpi and xft_dpi > 0 else 96
+    return max(1, round(BASE_ICON_SIZE * dpi / 96))
+
 
 class PropertiesDecorator:
     """Base class for all decorators"""
@@ -36,7 +53,7 @@ class PropertiesDecorator:
 
 
 class DomainDecorator(PropertiesDecorator):
-    """Useful methods for domain data representation"""
+    """Useful methods for qube data representation"""
 
     def __init__(self, vm, margins=(5, 5)) -> None:
         super().__init__(vm, margins)
@@ -48,6 +65,7 @@ class DomainDecorator(PropertiesDecorator):
             self.vm = vm
 
             self.template_name = None
+            self.next_template = None
             self.netvm_name = None
             self.cur_storage = None
             self.max_storage = None
@@ -80,10 +98,14 @@ class DomainDecorator(PropertiesDecorator):
             self.update_outdated(False)
             self.update_updateable()
             self.update_preload()
+            self.update_template()
 
             self.pack_start(self.outdated_icon, False, False, 3)
             self.pack_start(self.updateable_icon, False, True, 3)
             self.pack_start(self.preload_icon, False, False, 3)
+
+        def update_template(self):
+            self.update_tooltip(template_changed=True)
 
         def update_preload(self):
             if self.vm is None:
@@ -114,7 +136,12 @@ class DomainDecorator(PropertiesDecorator):
             self.updates_available = updates_state
             self.update_tooltip()
 
-        def update_tooltip(self, netvm_changed=False, storage_changed=False):
+        def update_tooltip(
+            self,
+            netvm_changed=False,
+            storage_changed=False,
+            template_changed=False,
+        ):
 
             if self.vm is None:
                 return
@@ -123,11 +150,20 @@ class DomainDecorator(PropertiesDecorator):
 
             if self.vm.klass == "AdminVM":
 
-                tooltip += _("\nAdministrative domain")
+                tooltip += _("\nAdministrative qube")
 
             else:
-                if not self.template_name:
-                    self.template_name = getattr(self.vm, "template", None)
+                if template_changed:
+                    self.template_name = self.vm.get_active_template()
+                    template_prop = getattr(self.vm, "template", None)
+                    if (
+                        hasattr(self.vm, "active_template")
+                        and self.template_name != template_prop
+                    ):
+                        self.next_template = template_prop
+                        self.update_outdated(True)
+                    else:
+                        self.next_template = None
                     self.template_name = (
                         _("None") if not self.template_name else str(self.template_name)
                     )
@@ -155,13 +191,23 @@ class DomainDecorator(PropertiesDecorator):
                 else:
                     perc_storage = self.cur_storage / self.max_storage
 
+                if self.next_template:
+                    tooltip += _(
+                        "\nActive Template: <b>{active_template}</b>"
+                        "\nNext Template: <b>{next_template}</b>"
+                    ).format(
+                        active_template=self.template_name,
+                        next_template=self.next_template,
+                    )
+                else:
+                    tooltip += _("\nTemplate: <b>{template}</b>").format(
+                        template=self.template_name
+                    )
                 tooltip += _(
-                    "\nTemplate: <b>{template}</b>"
                     "\nNetworking: <b>{netvm}</b>"
                     "\nPrivate storage: <b>{current_storage:.2f}GB/"
                     "{max_storage:.2f}GB ({perc_storage:.1%})</b>"
                 ).format(
-                    template=self.template_name,
                     netvm=self.netvm_name,
                     current_storage=self.cur_storage,
                     max_storage=self.max_storage,
@@ -169,7 +215,7 @@ class DomainDecorator(PropertiesDecorator):
                 )
 
                 if self.outdated:
-                    tooltip += _("\n\nRestart qube to apply changes in template.")
+                    tooltip += _("\n\nRestart qube to apply changes from template.")
 
                 if self.updates_available:
                     tooltip += _("\n\nUpdates available.")
@@ -241,8 +287,9 @@ class DomainDecorator(PropertiesDecorator):
         except exc.QubesDaemonCommunicationError:
             # no permission to access icon
             icon = "appvm-black"
+        size = icon_size()
         icon_vm = Gtk.IconTheme.get_default().load_icon(
-            icon, 16, Gtk.IconLookupFlags.FORCE_SIZE
+            icon, size, Gtk.IconLookupFlags.FORCE_SIZE
         )
         icon_img = Gtk.Image.new_from_pixbuf(icon_vm)
         return icon_img
@@ -319,17 +366,18 @@ def create_icon(name) -> Gtk.Image:
     found, outputs a blank icon."""
 
     names = [name, f"{name}-symbolic"]
+    size = icon_size()
     pixbuf = None
     for icon_name in names:
         try:
             pixbuf = Gtk.IconTheme.get_default().load_icon(
-                icon_name, 16, Gtk.IconLookupFlags.FORCE_SIZE
+                icon_name, size, Gtk.IconLookupFlags.FORCE_SIZE
             )
             break
         except (TypeError, GLib.Error):
             continue
     if not pixbuf:
-        pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 16, 16)
+        pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, size, size)
         pixbuf.fill(0x000)
 
     return Gtk.Image.new_from_pixbuf(pixbuf)
