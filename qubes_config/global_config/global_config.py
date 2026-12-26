@@ -21,10 +21,11 @@
 # pylint: disable=import-error
 """Global Qubes Config tool."""
 
+from contextlib import ExitStack
 import sys
 import threading
 import time
-from typing import Dict, Optional, List, Union, Any
+from typing import Callable, Dict, Optional, List, Union, Any
 from html import escape
 import importlib.resources
 import logging
@@ -300,42 +301,41 @@ class GlobalConfig(Gtk.Application):
         assert self.main_window
         self.main_window.show()
         resize_window_to_reasonable(self.main_window)
-
-        # open at specified location
         if self.open_at:
             self.scroll_to_location(self.open_at)
-
         for widget_name in LOCATIONS:
             widget = self.builder.get_object(widget_name)
             widget.set_visible(False)
-
         self.hold()
+        # Leave time for input and painting between synchronous GTK constructors.
+        preload_interval_ms = 50
+        GLib.timeout_add(
+            preload_interval_ms, self._preload_next_page, priority=GLib.PRIORITY_LOW
+        )
 
-    def scroll_to_location(self, location_string):
+    def scroll_to_location(self, location_string: str) -> None:
         """
         Scroll to provided location. Location should be provided as
         page[#location]. Currently supported pages and locations can be found
         in the README.
         """
-        if "#" in location_string:
-            page, location = location_string.split("#")
-        else:
-            page, location = location_string, None
-
-        for i in range(self.main_notebook.get_n_pages()):
-            if self.main_notebook.get_nth_page(i).get_name() == page:
-                self.main_notebook.set_current_page(i)
-                break
-        else:
+        page, _, location = location_string.partition("#")
+        if not self._select_page(page):
             print("Page not found: ", page, file=sys.stderr)
             return
-
         if location in LOCATIONS:
             widget: Gtk.Widget = self.builder.get_object(location)
             # hopefully it has some children
             widget.grab_focus()
         elif location:
             print("Location not found: ", location, file=sys.stderr)
+
+    def _select_page(self, page_name: str) -> bool:
+        for index in range(self.main_notebook.get_n_pages()):
+            if self.main_notebook.get_nth_page(index).get_name() == page_name:
+                self.main_notebook.set_current_page(index)
+                return True
+        return False
 
     @staticmethod
     def register_signals():
@@ -400,97 +400,82 @@ class GlobalConfig(Gtk.Application):
 
         self.main_window.connect("delete-event", self._ask_to_quit)
 
-        page_progress = 1 / self.main_notebook.get_n_pages()
-
-        # match page by widget name to handler
-        self.handlers["basics"] = BasicSettingsHandler(self.builder, self.qapp)
-        self.progress_bar_dialog.update_progress(page_progress)
-
-        self.handlers["usb"] = DevicesHandler(
-            self.qapp, self.policy_manager, self.builder
-        )
-        self.progress_bar_dialog.update_progress(page_progress)
-
-        self.handlers["updates"] = UpdatesHandler(
-            qapp=self.qapp,
-            policy_manager=self.policy_manager,
-            gtk_builder=self.builder,
-        )
-        self.progress_bar_dialog.update_progress(page_progress)
-
-        self.handlers["attachments"] = DevAttachmentHandler(self.qapp, self.builder)
-        self.progress_bar_dialog.update_progress(page_progress)
-
-        self.handlers["splitgpg"] = VMSubsetPolicyHandler(
-            qapp=self.qapp,
-            gtk_builder=self.builder,
-            policy_manager=self.policy_manager,
-            prefix="splitgpg",
-            service_name="qubes.Gpg",
-            policy_file_name="50-config-splitgpg",
-            default_policy="",
-            main_rule_class=RuleSimpleNoAllow,
-            main_verb_description=SimpleVerbDescription(
-                {
-                    "ask": _("ask to access GPG\nkeys from"),
-                    "deny": _("access GPG\nkeys from"),
-                }
+        self.pending_pages: dict[str, Callable[[], PageHandler]] = {
+            "basics": lambda: BasicSettingsHandler(self.builder, self.qapp),
+            "usb": lambda: DevicesHandler(self.qapp, self.policy_manager, self.builder),
+            "updates": lambda: UpdatesHandler(
+                qapp=self.qapp,
+                policy_manager=self.policy_manager,
+                gtk_builder=self.builder,
             ),
-            exception_rule_class=RuleTargeted,
-            exception_verb_description=SimpleVerbDescription(
-                {
-                    "allow": _("access GPG\nkeys from"),
-                    "ask": _("to access GPG\nkeys from"),
-                    "deny": _("access GPG\nkeys from"),
-                }
+            "attachments": lambda: DevAttachmentHandler(self.qapp, self.builder),
+            "splitgpg": lambda: VMSubsetPolicyHandler(
+                qapp=self.qapp,
+                gtk_builder=self.builder,
+                policy_manager=self.policy_manager,
+                prefix="splitgpg",
+                service_name="qubes.Gpg",
+                policy_file_name="50-config-splitgpg",
+                default_policy="",
+                main_rule_class=RuleSimpleNoAllow,
+                main_verb_description=SimpleVerbDescription(
+                    {
+                        "ask": _("ask to access GPG\nkeys from"),
+                        "deny": _("access GPG\nkeys from"),
+                    }
+                ),
+                exception_rule_class=RuleTargeted,
+                exception_verb_description=SimpleVerbDescription(
+                    {
+                        "allow": _("access GPG\nkeys from"),
+                        "ask": _("to access GPG\nkeys from"),
+                        "deny": _("access GPG\nkeys from"),
+                    }
+                ),
             ),
-        )
-        self.progress_bar_dialog.update_progress(page_progress)
-
-        self.handlers["clipboard"] = ClipboardHandler(
-            qapp=self.qapp,
-            gtk_builder=self.builder,
-            policy_manager=self.policy_manager,
-        )
-        self.progress_bar_dialog.update_progress(page_progress)
-
-        self.handlers["file"] = PolicyHandler(
-            qapp=self.qapp,
-            gtk_builder=self.builder,
-            prefix="filecopy",
-            policy_manager=self.policy_manager,
-            default_policy="""qubes.Filecopy * @anyvm @adminvm deny\n
+            "clipboard": lambda: ClipboardHandler(
+                qapp=self.qapp,
+                gtk_builder=self.builder,
+                policy_manager=self.policy_manager,
+            ),
+            "file": lambda: PolicyHandler(
+                qapp=self.qapp,
+                gtk_builder=self.builder,
+                prefix="filecopy",
+                policy_manager=self.policy_manager,
+                default_policy="""qubes.Filecopy * @anyvm @adminvm deny\n
 qubes.Filecopy * @anyvm @anyvm ask""",
-            service_name="qubes.Filecopy",
-            policy_file_name="50-config-filecopy",
-            verb_description=SimpleVerbDescription(
-                {
-                    "ask": _("to be allowed to copy files to"),
-                    "allow": _("allow files to be copied to"),
-                    "deny": _("be allowed to copy files to"),
-                }
+                service_name="qubes.Filecopy",
+                policy_file_name="50-config-filecopy",
+                verb_description=SimpleVerbDescription(
+                    {
+                        "ask": _("to be allowed to copy files to"),
+                        "allow": _("allow files to be copied to"),
+                        "deny": _("be allowed to copy files to"),
+                    }
+                ),
+                rule_class=RuleSimple,
             ),
-            rule_class=RuleSimple,
-        )
+            "disposables": lambda: DisposablesHandler(
+                qapp=self.qapp,
+                policy_manager=self.policy_manager,
+                gtk_builder=self.builder,
+            ),
+            "thisdevice": lambda: ThisDeviceHandler(
+                self.qapp, self.builder, self.policy_manager
+            ),
+        }
 
-        self.progress_bar_dialog.update_progress(page_progress)
-        self.handlers["disposables"] = DisposablesHandler(
-            qapp=self.qapp, policy_manager=self.policy_manager, gtk_builder=self.builder
+        if self.open_at:
+            self._select_page(self.open_at.partition("#")[0])
+        initial_page = self.main_notebook.get_nth_page(
+            self.main_notebook.get_current_page()
         )
-        self.progress_bar_dialog.update_progress(page_progress)
-
-        self.handlers["thisdevice"] = ThisDeviceHandler(
-            self.qapp, self.builder, self.policy_manager
-        )
-        self.progress_bar_dialog.update_progress(page_progress)
-
+        # A failed load can be retried on demand, never by the timer.
+        self._preload_order = dict.fromkeys(self.pending_pages)
+        self._load_page(initial_page.get_name())
         self.main_notebook.connect("switch-page", self._page_switched)
-
         self._handle_urls()
-
-        self.progress_bar_dialog.update_progress(1)
-        self.progress_bar_dialog.hide()
-        self.progress_bar_dialog.destroy()
 
         self.viewport_handler = ViewportHandler(
             self.main_window,
@@ -562,6 +547,34 @@ qubes.Filecopy * @anyvm @anyvm ask""",
         return self.handlers.get(
             self.main_notebook.get_nth_page(page_num).get_name(), None
         )
+
+    def _preload_next_page(self) -> bool:
+        if not self.main_window.get_visible() or not self._preload_order:
+            return GLib.SOURCE_REMOVE
+        # Saving and spinner dialogs run nested GTK loops.
+        if GLib.main_depth() > 1:
+            return GLib.SOURCE_CONTINUE
+        self._load_page(next(iter(self._preload_order)), background=True)
+        return bool(self._preload_order)
+
+    def _load_page(self, page_name: str, *, background: bool = False) -> None:
+        # Claim the page before a constructor can re-enter GTK.
+        self._preload_order.pop(page_name, None)
+        factory = self.pending_pages.pop(page_name, None)
+        if factory is None:
+            return
+        try:
+            self.handlers[page_name] = factory()
+        except Exception as ex:  # pylint: disable=broad-except
+            logger.exception("Failed to load the %s page", page_name)
+            self.pending_pages[page_name] = factory
+            if background:
+                return
+            show_error(
+                self.main_window,
+                _("Failed to load page"),
+                _("The following error occurred: ") + escape(str(ex)),
+            )
 
     def perform_save(self, page):
         """Actual saving thread"""
@@ -643,13 +656,45 @@ qubes.Filecopy * @anyvm @anyvm ask""",
                 return False
         return True
 
-    def _page_switched(self, *_args):
+    def _page_switched(
+        self, _notebook: Gtk.Notebook, page: Gtk.Widget, _page_num: int
+    ) -> None:
+        # at this point, the notebook still reports the old page as current:
+        # verify_changes below checks the page being left
         old_page_num = self.main_notebook.get_current_page()
         allow_switch = self.verify_changes()
         if not allow_switch:
             GLib.timeout_add(
                 1, lambda: self.main_notebook.set_current_page(old_page_num)
             )
+            return
+        page_name = page.get_name()
+        if page_name in self.pending_pages:
+            self._construct_page_with_feedback(page_name)
+
+    def _construct_page_with_feedback(self, page_name: str) -> None:
+        """Construct a page handler, with a spinner dialog shown while the
+        (potentially slow) construction is running."""
+        spinner = Gtk.Spinner()
+        spinner.start()
+        dialog = show_dialog(
+            self.main_window,
+            _("Loading"),
+            _("Loading system settings..."),
+            {},
+            spinner,
+        )
+        dialog.set_deletable(False)
+        # block interaction and render the dialog before the synchronous
+        # construction below freezes the main loop
+        with ExitStack() as loading:
+            loading.callback(dialog.destroy)
+            loading.callback(spinner.stop)
+            self.main_window.set_sensitive(False)
+            loading.callback(self.main_window.set_sensitive, True)
+            while Gtk.events_pending():
+                Gtk.main_iteration()
+            self._load_page(page_name)
 
     def _ask_unsaved(self, description: str) -> Gtk.ResponseType:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
