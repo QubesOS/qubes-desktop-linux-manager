@@ -509,3 +509,47 @@ def test_select_rows_ignoring_conditions(
         mock_subprocess.assert_called_with(
             ["qubes-vm-update", "--dry-run", "--quiet", *expected_args]
         )
+
+
+@patch("subprocess.check_output")
+def test_refresh_update_list_preserves_selection(
+    mock_subprocess, real_builder, test_qapp, mock_next_button, mock_settings
+):
+    updatable_vms = [
+        vm for vm in test_qapp.domains if getattr(vm, "updateable", False)
+    ]
+    for vm in updatable_vms:
+        expected_row(vm.name, test_qapp)
+
+    mock_subprocess.return_value = b'
+'.join(
+        vm.name.encode() for vm in updatable_vms
+    )
+
+    sut = IntroPage(real_builder, Mock(), mock_next_button)
+    sut.populate_vm_list(test_qapp, mock_settings)
+
+    for row in sut.list_store:
+        row.selected = True
+    if len(sut.list_store) > 1:
+        sut.list_store[0].selected = False
+        deselected_name = sut.list_store[0].name
+        sut.refresh_update_list(
+            mock_settings.update_if_stale,
+            mock_settings.hide_updated,
+            mock_settings.hide_skipped,
+            mock_settings.hide_prohibited,
+        )
+        by_name = {row.name: row.selected for row in sut.list_store}
+        assert by_name[deselected_name] is False
+        assert sut.head_checkbox.state == HeaderCheckbox.SELECTED
+
+    for row in sut.list_store:
+        row.selected = False
+    sut.refresh_update_list(mock_settings.update_if_stale)
+    assert sut.head_checkbox.state == HeaderCheckbox.NONE
+
+    for row in sut.list_store:
+        row.selected = True
+    sut.refresh_update_list(mock_settings.update_if_stale)
+    assert sut.head_checkbox.state == HeaderCheckbox.ALL

@@ -110,6 +110,7 @@ class IntroPage:
             settings.hide_updated,
             settings.hide_skipped,
             settings.hide_prohibited,
+            preserve_selection=False,
         )
 
     def refresh_update_list(
@@ -118,6 +119,7 @@ class IntroPage:
         hide_updated=False,
         hide_skipped=False,
         hide_prohibited=False,
+        preserve_selection=True,
     ):
         """
         Refreshes "Updates Available" column if settings changed.
@@ -137,12 +139,16 @@ class IntroPage:
         to_update = self._get_stale_qubes(cmd)
 
         rows = self.list_store.get_all()
+        if preserve_selection:
+            previous_selection = {row.vm.name: row.selected for row in rows}
+        else:
+            previous_selection = {}
         self.list_store.clear()
         for row in rows:
 
             # Determine visibility
             visible = True
-            if hide_updated and not row.vm.name in to_update:
+            if hide_updated and row.vm.name not in to_update:
                 visible = False
             else:
                 try:
@@ -157,10 +163,22 @@ class IntroPage:
                 except exc.QubesDaemonCommunicationError:
                     visible = True
 
-            state = bool(row.vm.name in to_update) if visible else None
+            state = row.vm.name in to_update if visible else None
             appended = self.list_store.append_vm(row.vm, state=state)
             if state is not None:
-                appended.selected = bool(row.vm.name in to_update)
+                appended.selected = previous_selection.get(
+                    row.vm.name, row.vm.name in to_update
+                )
+
+        if preserve_selection and len(self.list_store) > 0:
+            selected_num = sum(row.selected for row in self.list_store)
+            if selected_num == len(self.list_store):
+                self.head_checkbox.state = HeaderCheckbox.ALL
+            elif selected_num == 0:
+                self.head_checkbox.state = HeaderCheckbox.NONE
+            else:
+                self.head_checkbox.state = HeaderCheckbox.SELECTED
+            self.head_checkbox.set_buttons()
 
     def get_vms_to_update(self) -> ListWrapper:
         """Returns list of vms selected to be updated"""
