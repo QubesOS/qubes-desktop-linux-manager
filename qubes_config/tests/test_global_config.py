@@ -22,8 +22,12 @@
 # pylint: disable=missing-class-docstring
 # pylint: disable=protected-access
 
+from collections.abc import Iterator
+from contextlib import ExitStack
 import time
 from unittest.mock import patch
+
+import pytest
 
 from qubesadmin.tests.mock_app import MockQube
 from ..global_config.global_config import (
@@ -33,6 +37,8 @@ from ..global_config.global_config import (
     Qubes,
     PolicyHandler,
 )
+from ..global_config.page_handler import PageHandler
+from ..global_config.policy_manager import PolicyManager
 from ..global_config.basics_handler import BasicSettingsHandler
 from qubesadmin.tests import TestVMCollection, QubesTest
 
@@ -371,3 +377,59 @@ def test_global_config_open_at(
         mock_print.assert_called()
 
     mock_error.assert_not_called()
+
+
+@pytest.fixture
+def clipboard_app(
+    test_qapp: QubesTest, test_policy_manager: PolicyManager, test_builder: Gtk.Builder
+) -> Iterator[GlobalConfig]:
+    app = GlobalConfig(test_qapp, test_policy_manager)
+    app.open_at = "clipboard#clipboard_policy"
+    with patch("subprocess.check_output", return_value=b""), ExitStack() as window:
+        app.perform_setup()
+        window.callback(app.main_window.destroy)
+        app.main_window.show()
+        yield app
+
+
+def test_page_preloading(clipboard_app: GlobalConfig) -> None:
+    app = clipboard_app
+    assert " ".join(app.handlers) == "clipboard"
+    assert app._preload_next_page()
+    assert " ".join(app.handlers) == "clipboard basics"
+    app.scroll_to_location("file")
+    selected = app.get_current_page()
+    for _ in range(app.main_notebook.get_n_pages()):
+        if not app._preload_next_page():
+            break
+    else:
+        pytest.fail("Preloading did not stop")
+
+    assert len(app.handlers) == app.main_notebook.get_n_pages()
+    assert app.get_current_page() is selected
+
+
+def test_switch_during_preload(clipboard_app: GlobalConfig) -> None:
+    app = clipboard_app
+    create_basics = app.pending_pages["basics"]
+
+    def switch_to_basics() -> PageHandler:
+        app.scroll_to_location("basics")
+        return create_basics()
+
+    with patch.dict(app.pending_pages, basics=switch_to_basics):
+        app._preload_next_page()
+        assert isinstance(app.get_current_page(), BasicSettingsHandler)
+
+
+def test_failed_preload_retries_on_visit(clipboard_app: GlobalConfig) -> None:
+    app = clipboard_app
+    with patch(
+        "qubes_config.global_config.global_config.BasicSettingsHandler",
+        side_effect=RuntimeError("Settings unavailable"),
+    ), patch("qubes_config.global_config.global_config.show_error") as error:
+        app._preload_next_page()
+        error.assert_not_called()
+
+    app.scroll_to_location("basics")
+    assert isinstance(app.get_current_page(), BasicSettingsHandler)
