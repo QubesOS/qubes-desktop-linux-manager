@@ -38,6 +38,14 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gtk
 
 
+def _u2f_disabled_deny_lines(test_qapp, enabled=()):
+    return "".join(
+        f"u2f.Authenticate * {vm.name} @anyvm deny\n"
+        for vm in sorted(test_qapp.domains, key=lambda vm: vm.name)
+        if vm.klass != "AdminVM" and vm.name != "sys-usb" and vm.name not in enabled
+    )
+
+
 def test_input_devices_simple_policy(test_qapp, test_policy_manager, real_builder):
     sys_usb = test_qapp.domains["sys-usb"]
     test_policy_manager.policy_client.files["50-config-input"] = """
@@ -789,7 +797,7 @@ def test_u2f_save_disable(test_qapp, test_policy_manager, real_builder):
         expected_rules = handler.policy_manager.text_to_rules("""
 u2f.Authenticate * @anyvm @anyvm deny
 u2f.Register * @anyvm @anyvm deny
-policy.RegisterArgument +u2f.Register @anyvm @anyvm deny
+policy.RegisterArgument +u2f.Authenticate @anyvm @anyvm deny
 ctap.GetInfo * @anyvm @anyvm deny
 ctap.ClientPin * @anyvm @anyvm deny
 """)
@@ -823,7 +831,7 @@ ctap.ClientPin * vault sys-usb allow
 ctap.GetInfo * vault sys-usb allow
 u2f.Register * @anyvm @anyvm deny
 policy.RegisterArgument +u2f.Authenticate @anyvm @anyvm deny
-""")
+""" + _u2f_disabled_deny_lines(test_qapp, ["fedora-35", "vault"]))
         assert len(mock_save.mock_calls) == 1
         _, rules, _ = mock_save.mock_calls[0].args
         assert [str(rule) for rule in expected_rules] == [str(rule) for rule in rules]
@@ -880,10 +888,14 @@ ctap.ClientPin * fedora-35 sys-usb allow
 ctap.GetInfo * fedora-35 sys-usb allow
 ctap.ClientPin * vault sys-usb allow
 ctap.GetInfo * vault sys-usb allow
-policy.RegisterArgument +u2f.Authenticate sys-usb @anyvm allow target=dom0
-u2f.Register * @anyvm sys-usb allow
+u2f.Register * fedora-35 sys-usb allow
+policy.RegisterArgument +u2f.Authenticate sys-usb fedora-35 allow target=dom0
+u2f.Register * vault sys-usb allow
+policy.RegisterArgument +u2f.Authenticate sys-usb vault allow target=dom0
+u2f.Register * @anyvm @anyvm deny
+policy.RegisterArgument +u2f.Authenticate @anyvm @anyvm deny
 u2f.Authenticate * vault sys-usb allow
-""")
+""" + _u2f_disabled_deny_lines(test_qapp, ["fedora-35", "vault"]))
         assert len(mock_save.mock_calls) == 1
         _, rules, _ = mock_save.mock_calls[0].args
         assert [str(rule) for rule in expected_rules] == [str(rule) for rule in rules]
@@ -942,9 +954,12 @@ ctap.GetInfo * fedora-35 sys-usb allow
 ctap.ClientPin * vault sys-usb allow
 ctap.GetInfo * vault sys-usb allow
 u2f.Register * fedora-35 sys-usb allow
+policy.RegisterArgument +u2f.Authenticate sys-usb fedora-35 allow target=dom0
 u2f.Register * vault sys-usb allow
-policy.RegisterArgument +u2f.Authenticate sys-usb @anyvm allow target=dom0
-""")
+policy.RegisterArgument +u2f.Authenticate sys-usb vault allow target=dom0
+u2f.Register * @anyvm @anyvm deny
+policy.RegisterArgument +u2f.Authenticate @anyvm @anyvm deny
+""" + _u2f_disabled_deny_lines(test_qapp, ["fedora-35", "vault"]))
         assert len(mock_save.mock_calls) == 1
         _, rules, _ = mock_save.mock_calls[0].args
         assert [str(rule) for rule in expected_rules] == [str(rule) for rule in rules]

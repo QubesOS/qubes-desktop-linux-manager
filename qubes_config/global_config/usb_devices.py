@@ -26,10 +26,11 @@ ANSIBLE_PATH = (
     "ansible_collections/qubesos/setup/playbooks/qubes_u2f.yml"
 )
 
+import logging
 from functools import partial
 from typing import List, Union, Optional, Dict, Tuple, Set
 
-from qrexec.policy.parser import Allow
+from qrexec.policy.parser import Allow, Deny
 from qubesadmin.device_protocol import DeviceCategory
 
 from ..widgets.gtk_widgets import TokenName, TextModeler, VMListModeler
@@ -37,7 +38,7 @@ from ..widgets.utils import get_feature, apply_feature_change
 from ..widgets.gtk_utils import ask_question, show_error
 from .page_handler import PageHandler
 from .policy_rules import RuleTargetedAdminVM, Rule
-from .policy_manager import PolicyManager
+from .policy_manager import PolicyManager, PolicyAdminException
 from .policy_handler import ErrorHandler
 from .vm_flowbox import VMFlowboxHandler
 from .ansible_handler import AnsibleHandler
@@ -56,6 +57,8 @@ import gettext
 
 t = gettext.translation("desktop-linux-manager", fallback=True)
 _ = t.gettext
+
+logger = logging.getLogger("qubes-global-config")
 
 
 class InputActionWidget(Gtk.Box):
@@ -276,7 +279,7 @@ class U2FPolicyHandler:
         self.deny_all_policy = """
 u2f.Authenticate * @anyvm @anyvm deny
 u2f.Register * @anyvm @anyvm deny
-policy.RegisterArgument +u2f.Register @anyvm @anyvm deny
+policy.RegisterArgument +u2f.Authenticate @anyvm @anyvm deny
 ctap.GetInfo * @anyvm @anyvm deny
 ctap.ClientPin * @anyvm @anyvm deny
 """
@@ -504,6 +507,9 @@ ctap.ClientPin * @anyvm @anyvm deny
 
         policy_candidates = set()
         for rule in self.rules:
+            if rule.service == self.POLICY_REGISTER_POLICY:
+                # target is the client qube, not the USB qube
+                continue
             try:
                 policy_candidates.add(self.qapp.domains[rule.target])
             except KeyError:
@@ -588,6 +594,8 @@ ctap.ClientPin * @anyvm @anyvm deny
         self.initially_enabled_vms.clear()
         self.initial_register_vms.clear()
         self.initial_blanket_vms.clear()
+        assert self.register_some_handler
+        self.register_some_handler.clear()
 
         self.error_handler.clear_all_errors()
 
@@ -606,6 +614,21 @@ ctap.ClientPin * @anyvm @anyvm deny
         self.enable_some_handler.save()
 
         for rule in self.rules:
+            if rule.service == self.POLICY_REGISTER_POLICY:
+                is_deny_all = isinstance(rule.action, Deny) and (
+                    rule.source == rule.target == "@anyvm"
+                )
+                is_usb_allow = (
+                    isinstance(rule.action, Allow)
+                    and rule.source == str(usb_qube)
+                    and (rule.target == "@anyvm" or rule.target in self.qapp.domains)
+                )
+                if rule.argument not in (
+                    f"+{self.AUTH_POLICY}",
+                    f"+{self.REGISTER_POLICY}",
+                ) or not (is_deny_all or is_usb_allow):
+                    self.error_handler.add_error(rule)
+                continue
             if rule.target not in [str(usb_qube), "@anyvm"]:
                 self.error_handler.add_error(rule)
                 continue
@@ -616,31 +639,20 @@ ctap.ClientPin * @anyvm @anyvm deny
                 if rule.source == "@anyvm" and isinstance(rule.action, Allow):
                     self.allow_all_register = True
                 elif rule.source != "@anyvm" and isinstance(rule.action, Allow):
-                    try:
-                        vm = self.qapp.domains[rule.source]
+                    vm = self._get_enabled_source(rule)
+                    if vm is not None:
                         self.initial_register_vms.append(vm)
-                    except KeyError:
-                        self.error_handler.add_error(rule)
-                        continue
             elif rule.service == self.AUTH_POLICY:
                 if rule.argument is not None:
                     self.error_handler.add_error(rule)
                     continue
                 if rule.source != "@anyvm" and isinstance(rule.action, Allow):
-                    try:
-                        vm = self.qapp.domains[rule.source]
+                    vm = self._get_enabled_source(rule)
+                    if vm is not None:
                         self.initial_blanket_vms.append(vm)
-                    except KeyError:
-                        self.error_handler.add_error(rule)
-                        continue
             elif rule.service in [self.GETINFO_POLICY, self.PIN_POLICY]:
-                try:
-                    vm = self.qapp.domains[rule.source]
-                    if vm not in self.initially_enabled_vms:
-                        self.error_handler.add_error(rule)
-                except KeyError:
-                    self.error_handler.add_error(rule)
-            elif rule.service != self.POLICY_REGISTER_POLICY:
+                self._get_enabled_source(rule)
+            else:
                 self.error_handler.add_error(rule)
                 continue
 
@@ -649,15 +661,13 @@ ctap.ClientPin * @anyvm @anyvm deny
             self.register_all_radio.set_active(True)
         else:
             if self.initial_register_vms:
-                assert self.register_some_handler
                 self.register_check.set_active(True)
                 self.register_some_radio.set_active(True)
-                self.register_some_handler.clear()
                 for vm in self.initial_register_vms:
                     self.register_some_handler.add_selected_vm(vm)
-                self.register_some_handler.save()
             else:
                 self.register_check.set_active(False)
+        self.register_some_handler.save()
 
         assert self.blanket_handler
         self.blanket_check.set_active(bool(self.initial_blanket_vms))
@@ -670,6 +680,15 @@ ctap.ClientPin * @anyvm @anyvm deny
         self.initial_register_state = self.register_check.get_active()
         self.initial_register_all_state = self.register_all_radio.get_active()
         self.initial_blanket_check_state = self.blanket_check.get_active()
+
+    def _get_enabled_source(self, rule: Rule) -> Optional[qubesadmin.vm.QubesVM]:
+        """Get the qube a rule applies to; if U2F is not enabled in it, report
+        the rule as an error and return None."""
+        vm = self.qapp.domains.get(rule.source, None)
+        if vm not in self.initially_enabled_vms:
+            self.error_handler.add_error(rule)
+            return None
+        return vm
 
     def enable_u2f(self):
         self.problem_fatal_box.set_visible(False)
@@ -756,66 +775,45 @@ ctap.ClientPin * @anyvm @anyvm deny
             )
 
         # register rules
-        if not self.register_check.get_active():
-            rules.append(
-                self.policy_manager.new_rule(
-                    service=self.REGISTER_POLICY,
-                    source="@anyvm",
-                    target="@anyvm",
-                    action="deny",
-                )
-            )
-            rules.append(
-                self.policy_manager.new_rule(
-                    service=self.POLICY_REGISTER_POLICY,
-                    argument=f"+{self.AUTH_POLICY}",
-                    source="@anyvm",
-                    target="@anyvm",
-                    action="deny",
-                )
-            )
-        else:
+        if self.register_check.get_active():
             if self.register_all_radio.get_active():
-                rules.append(
-                    self.policy_manager.new_rule(
-                        service=self.POLICY_REGISTER_POLICY,
-                        argument=f"+{self.AUTH_POLICY}",
-                        source=str(sys_usb),
-                        target="@anyvm",
-                        action="allow target=dom0",
-                    )
-                )
+                register_vms = enabled_vms
+            else:
+                assert self.register_some_handler
+                register_vms = [
+                    vm
+                    for vm in self.register_some_handler.selected_vms
+                    if vm in enabled_vms
+                ]
+            for vm in register_vms:
                 rules.append(
                     self.policy_manager.new_rule(
                         service=self.REGISTER_POLICY,
-                        source="@anyvm",
+                        source=str(vm),
                         target=str(sys_usb),
                         action="allow",
                     )
                 )
-            else:
-                assert self.register_some_handler
-                for vm in self.register_some_handler.selected_vms:
-                    rules.append(
-                        self.policy_manager.new_rule(
-                            service=self.REGISTER_POLICY,
-                            source=str(vm),
-                            target=str(sys_usb),
-                            action="allow",
-                        )
-                    )
                 rules.append(
                     self.policy_manager.new_rule(
                         service=self.POLICY_REGISTER_POLICY,
                         argument=f"+{self.AUTH_POLICY}",
                         source=str(sys_usb),
-                        target="@anyvm",
+                        target=str(vm),
                         action="allow target=dom0",
                     )
                 )
 
+        rules.extend(
+            rule
+            for rule in self.policy_manager.text_to_rules(self.deny_all_policy)
+            if rule.service in (self.REGISTER_POLICY, self.POLICY_REGISTER_POLICY)
+        )
+
         if self.blanket_check.get_active() and self.blanket_handler:
             for vm in self.blanket_handler.selected_vms:
+                if vm not in enabled_vms:
+                    continue
                 rules.append(
                     self.policy_manager.new_rule(
                         service=self.AUTH_POLICY,
@@ -824,6 +822,33 @@ ctap.ClientPin * @anyvm @anyvm deny
                         action="allow",
                     )
                 )
+
+        # 60-registered-arguments.policy also keeps frontends that are no longer
+        # in qapp.domains (removed qubes, finished DispVMs); deny those as well
+        try:
+            registered_rules, _token = self.policy_manager.get_rules_from_filename(
+                "60-registered-arguments", ""
+            )
+        except PolicyAdminException as ex:
+            logger.warning("Cannot read registered U2F arguments: %s", ex)
+            registered_rules = []
+        deny_names = {str(vm) for vm in self.qapp.domains}
+        deny_names.update(
+            str(rule.source)
+            for rule in registered_rules
+            if rule.service == self.AUTH_POLICY and isinstance(rule.action, Allow)
+        )
+        deny_names -= {str(vm) for vm in enabled_vms}
+        deny_names -= {str(sys_usb), "dom0", "@anyvm", "@adminvm", "*"}
+        for name in sorted(deny_names):
+            rules.append(
+                self.policy_manager.new_rule(
+                    service=self.AUTH_POLICY,
+                    source=name,
+                    target="@anyvm",
+                    action="deny",
+                )
+            )
 
         self.policy_manager.save_rules(self.policy_filename, rules, self.current_token)
         self._initialize_data()
