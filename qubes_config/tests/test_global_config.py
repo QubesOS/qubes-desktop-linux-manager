@@ -33,6 +33,7 @@ from ..global_config.global_config import (
     Qubes,
     PolicyHandler,
 )
+from ..global_config.settings_search import SettingsSearch
 from ..global_config.basics_handler import BasicSettingsHandler
 from qubesadmin.tests import TestVMCollection, QubesTest
 
@@ -120,6 +121,21 @@ def test_global_config_init(
 
     assert handler.copy_combo.get_active_id() == "default (Ctrl+Shift+C)"
     handler.copy_combo.set_active_id("Ctrl+Win+C")
+
+    # Search must respect the same unsaved-changes prompt as clicking a tab.
+    app.main_window.show()
+    with patch(show_dialog_with_icon_path) as mock_ask:
+        mock_ask.return_value = Gtk.ResponseType.CANCEL
+        app.search.entry.set_text("memory balancing")
+        app.search.entry.emit("activate")
+        mock_ask.assert_called_once()
+        assert app.search.current is None
+        time.sleep(0.01)
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        assert app.main_notebook.get_current_page() == clipboard_page_num
+        assert handler.copy_combo.get_active_id() == "Ctrl+Win+C"
+        app.search.entry.set_text("")
 
     # try to move away from page, we should get a warning
     with patch(show_dialog_with_icon_path) as mock_ask:
@@ -497,3 +513,41 @@ def test_global_config_clipboard_alignment(
         assert len(starts) == 1, (width, starts)
 
     mock_error.assert_not_called()
+
+
+def test_settings_search(real_builder):
+    window = real_builder.get_object("main_window")
+    notebook = real_builder.get_object("main_notebook")
+    search = SettingsSearch(notebook)
+    window.show()
+    try:
+        notebook.set_current_page(0)
+        search.entry.set_text("  SHORTCUTS  clipboard ")
+        assert notebook.get_current_page() == 0
+        search.entry.emit("activate")
+        page = notebook.get_nth_page(notebook.get_current_page())
+        assert page.get_name() == "clipboard"
+        assert search.current.get_text() == "Clipboard Shortcuts"
+        match = search.current
+        assert match.get_style_context().has_class("search-match")
+
+        search.entry.emit("stop-search")
+        assert not match.get_style_context().has_class("search-match")
+        assert search.status.get_text() == ""
+        match.hide()
+        search.entry.set_text("clipboard shortcuts")
+        assert (page, match) not in search._matches()
+        search.entry.set_text("no-such-setting-8356")
+        search.entry.emit("activate")
+        assert not search._matches()
+        assert not search.buttons[0].get_sensitive()
+
+        search.entry.set_text("qube")
+        matches = search._matches()
+        assert len(matches) > 1
+        search.entry.emit("previous-match")
+        assert search.current == matches[-1][1]
+        search.entry.emit("next-match")
+        assert search.current == matches[0][1]
+    finally:
+        window.destroy()

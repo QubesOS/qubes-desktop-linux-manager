@@ -303,3 +303,8 @@ spinbutton button {
 .default_dvm_row {
     background: @blue-bg;
 }
+#main_notebook label.search-match {
+    outline: 2px solid @link-color;
+    outline-offset: -1px;
+    background-color: alpha(@link-color, 0.2);
+}
