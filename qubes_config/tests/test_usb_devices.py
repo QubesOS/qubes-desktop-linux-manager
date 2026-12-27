@@ -23,7 +23,12 @@
 # pylint: disable=protected-access
 # type: ignore
 
+from functools import partial
 from unittest.mock import patch, call
+
+import pytest
+from qrexec.policy.admin import PolicyAdminException
+from qrexec.policy.parser import Allow, Deny, Request, StringPolicy
 
 from ..global_config.usb_devices import (
     InputDeviceHandler,
@@ -532,6 +537,7 @@ u2f.Register * @anyvm sys-usb allow
 
     assert handler.register_check.get_active()
     assert handler.register_all_radio.get_active()
+    assert handler.get_unsaved() == ""
 
     assert not handler.blanket_check.get_active()
     assert not handler.problem_fatal_box.get_visible()
@@ -963,6 +969,218 @@ policy.RegisterArgument +u2f.Authenticate @anyvm @anyvm deny
         assert len(mock_save.mock_calls) == 1
         _, rules, _ = mock_save.mock_calls[0].args
         assert [str(rule) for rule in expected_rules] == [str(rule) for rule in rules]
+
+
+def _u2f_action(policy_client, service, argument, source, target):
+    """Action of the first rule matching the request in 50-config-u2f,
+    followed by 60-registered-arguments, the order qrexec evaluates them in."""
+    policy_text = policy_client.files["50-config-u2f"] + policy_client.files.get(
+        "60-registered-arguments", ""
+    )
+    request = Request(
+        service, argument, source, target, system_info={"domains": {target: {}}}
+    )
+    policy = StringPolicy(policy={"__main__": policy_text})
+    return policy.find_matching_rule(request).action
+
+
+def _save_u2f(handler):
+    with patch("qubes_config.global_config.usb_devices.apply_feature_change"):
+        handler.save()
+
+
+def test_u2f_save_roundtrip_scoped_to_enabled_vms(
+    test_qapp, test_policy_manager, real_builder
+):
+    sys_usb = test_qapp.domains["sys-usb"]
+    vault = test_qapp.domains["vault"]
+    handler = U2FPolicyHandler(test_qapp, test_policy_manager, real_builder, {sys_usb})
+    handler.register_check.set_active(True)
+    handler.blanket_check.set_active(True)
+    handler.blanket_handler.add_selected_vm(vault)
+    _save_u2f(handler)
+
+    action = partial(_u2f_action, test_policy_manager.policy_client)
+    register_arg = partial(action, "policy.RegisterArgument", "+u2f.Authenticate")
+    assert isinstance(action("u2f.Register", "+", "vault", "sys-usb"), Allow)
+    assert isinstance(register_arg("sys-usb", "vault"), Allow)
+    assert isinstance(action("u2f.Authenticate", "+HASH", "vault", "sys-usb"), Allow)
+    assert isinstance(action("u2f.Register", "+", "test-red", "sys-usb"), Deny)
+    assert isinstance(register_arg("sys-usb", "test-red"), Deny)
+    assert isinstance(action("u2f.Authenticate", "+HASH", "test-red", "sys-usb"), Deny)
+
+    reloaded = U2FPolicyHandler(test_qapp, test_policy_manager, real_builder, {sys_usb})
+    assert not reloaded.error_handler.error_box.get_visible()
+    assert reloaded.register_some_radio.get_active()
+    assert reloaded.register_some_handler.selected_vms == [vault]
+    assert reloaded.blanket_handler.selected_vms == [vault]
+    assert reloaded.get_unsaved() == ""
+
+
+def test_u2f_register_some_not_inherited_by_new_vm(
+    test_qapp, test_policy_manager, real_builder
+):
+    sys_usb = test_qapp.domains["sys-usb"]
+    vault = test_qapp.domains["vault"]
+    handler = U2FPolicyHandler(test_qapp, test_policy_manager, real_builder, {sys_usb})
+    handler.register_check.set_active(True)
+    handler.register_some_radio.set_active(True)
+    handler.register_some_handler.add_selected_vm(vault)
+    _save_u2f(handler)
+    assert handler.register_some_radio.get_active()
+    assert handler.register_some_handler.selected_vms == [vault]
+    assert handler.get_unsaved() == ""
+
+    # U2F is enabled in another qube, which was not selected for registration
+    handler.enable_some_handler.add_selected_vm(test_qapp.domains["fedora-35"])
+    _save_u2f(handler)
+    action = partial(_u2f_action, test_policy_manager.policy_client)
+    register_arg = partial(action, "policy.RegisterArgument", "+u2f.Authenticate")
+    assert isinstance(action("u2f.Register", "+", "vault", "sys-usb"), Allow)
+    assert isinstance(action("u2f.Register", "+", "fedora-35", "sys-usb"), Deny)
+    assert isinstance(register_arg("sys-usb", "fedora-35"), Deny)
+
+
+def test_u2f_register_some_list_cleared_when_registration_disabled(
+    test_qapp, test_policy_manager, real_builder
+):
+    sys_usb = test_qapp.domains["sys-usb"]
+    fedora35 = test_qapp.domains["fedora-35"]
+    test_qapp.expected_calls[
+        ("fedora-35", "admin.vm.feature.Get", U2FPolicyHandler.SERVICE_FEATURE, None)
+    ] = b"0\x001"
+    handler = U2FPolicyHandler(test_qapp, test_policy_manager, real_builder, {sys_usb})
+    handler.register_check.set_active(True)
+    handler.register_some_radio.set_active(True)
+    handler.register_some_handler.add_selected_vm(fedora35)
+    _save_u2f(handler)
+    assert handler.register_some_handler.selected_vms == [fedora35]
+    handler.reset()
+    assert handler.register_some_handler.selected_vms == [fedora35]
+
+    handler.register_check.set_active(False)
+    _save_u2f(handler)
+    handler.reset()
+    assert not handler.register_some_handler.selected_vms
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        "policy.RegisterArgument +qubes.RootShell sys-usb vault allow",
+        "policy.RegisterArgument +u2f.Authenticate test-standalone vault deny",
+        "policy.RegisterArgument +u2f.Authenticate @anyvm vault deny",
+        "policy.RegisterArgument +u2f.Authenticate vault vault allow",
+        "policy.RegisterArgument +u2f.Authenticate sys-usb new-qube allow",
+        "u2f.Register * fedora-35 sys-usb allow",
+        "u2f.Authenticate * fedora-35 sys-usb allow",
+    ],
+)
+def test_u2f_unexpected_rule_reported(
+    test_qapp, test_policy_manager, real_builder, rule
+):
+    sys_usb = test_qapp.domains["sys-usb"]
+    test_policy_manager.policy_client.files["50-config-u2f"] = rule
+    test_policy_manager.policy_client.file_tokens["50-config-u2f"] = "55"
+    handler = U2FPolicyHandler(test_qapp, test_policy_manager, real_builder, {sys_usb})
+    assert len(handler.error_handler.get_errors()) == 1
+    assert not handler.register_check.get_active()
+    assert not handler.blanket_check.get_active()
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        "policy.RegisterArgument +u2f.Authenticate sys-usb @anyvm allow",
+        "policy.RegisterArgument +u2f.Register @anyvm @anyvm deny",
+    ],
+)
+def test_u2f_previously_saved_rule_accepted(
+    test_qapp, test_policy_manager, real_builder, rule
+):
+    sys_usb = test_qapp.domains["sys-usb"]
+    test_policy_manager.policy_client.files["50-config-u2f"] = rule
+    test_policy_manager.policy_client.file_tokens["50-config-u2f"] = "55"
+    handler = U2FPolicyHandler(test_qapp, test_policy_manager, real_builder, {sys_usb})
+    assert not handler.error_handler.error_box.get_visible()
+
+
+def test_u2f_usb_qube_guess_ignores_register_argument_target(
+    test_qapp, test_policy_manager, real_builder
+):
+    sys_usb = test_qapp.domains["sys-usb"]
+    vault = test_qapp.domains["vault"]
+    test_policy_manager.policy_client.files["50-config-u2f"] = (
+        "policy.RegisterArgument +u2f.Authenticate sys-usb vault allow"
+    )
+    test_policy_manager.policy_client.file_tokens["50-config-u2f"] = "55"
+    # both are USB qubes with CTAP proxy; ordered, to make the fallback pick fixed
+    usb_qubes = {sys_usb: None, vault: None}.keys()
+    handler = U2FPolicyHandler(test_qapp, test_policy_manager, real_builder, usb_qubes)
+    assert handler.usb_qube_model.get_selected() == sys_usb
+    assert not handler.error_handler.error_box.get_visible()
+
+
+def test_u2f_remove_vm_revokes_authenticate(
+    test_qapp, test_policy_manager, real_builder
+):
+    sys_usb = test_qapp.domains["sys-usb"]
+    vault = test_qapp.domains["vault"]
+    fedora35 = test_qapp.domains["fedora-35"]
+    test_qapp.expected_calls[
+        ("fedora-35", "admin.vm.feature.Get", U2FPolicyHandler.SERVICE_FEATURE, None)
+    ] = b"0\x001"
+    policy_client = test_policy_manager.policy_client
+    policy_client.files["60-registered-arguments"] = """
+u2f.Authenticate +FEDORA fedora-35 sys-usb allow
+u2f.Authenticate +VAULT vault sys-usb allow
+u2f.Authenticate +RECREATED work sys-usb allow
+u2f.Authenticate +DISPOSABLE disp1234 sys-usb allow
+"""
+    policy_client.file_tokens["60-registered-arguments"] = "66"
+    handler = U2FPolicyHandler(test_qapp, test_policy_manager, real_builder, {sys_usb})
+    assert handler.enable_some_handler.selected_vms == [fedora35, vault]
+    handler.register_check.set_active(True)
+    handler.register_some_radio.set_active(True)
+    handler.register_some_handler.add_selected_vm(fedora35)
+    handler.blanket_check.set_active(True)
+    handler.blanket_handler.add_selected_vm(fedora35)
+    handler.enable_some_handler.clear()
+    handler.enable_some_handler.add_selected_vm(vault)
+    _save_u2f(handler)
+
+    action = partial(_u2f_action, policy_client)
+    assert isinstance(action("u2f.Authenticate", "+VAULT", "vault", "sys-usb"), Allow)
+    for source, argument in (
+        ("fedora-35", "+FEDORA"),
+        ("work", "+RECREATED"),
+        ("disp1234", "+DISPOSABLE"),
+        ("test-red", "+UNKNOWN"),
+    ):
+        assert isinstance(action("u2f.Authenticate", argument, source, "sys-usb"), Deny)
+    assert isinstance(action("u2f.Register", "+", "fedora-35", "sys-usb"), Deny)
+
+
+def test_u2f_save_without_access_to_registered_arguments(
+    test_qapp, test_policy_manager, real_builder
+):
+    sys_usb = test_qapp.domains["sys-usb"]
+    policy_client = test_policy_manager.policy_client
+    policy_get = policy_client.policy_get
+
+    def refuse_registered_arguments(name):
+        if name == "60-registered-arguments":
+            raise PolicyAdminException("refused")
+        return policy_get(name)
+
+    handler = U2FPolicyHandler(test_qapp, test_policy_manager, real_builder, {sys_usb})
+    handler.register_check.set_active(True)
+    with patch.object(policy_client, "policy_get", refuse_registered_arguments):
+        _save_u2f(handler)
+    assert isinstance(
+        _u2f_action(policy_client, "u2f.Authenticate", "+HASH", "test-red", "sys-usb"),
+        Deny,
+    )
 
 
 def test_u2f_handler_add_without_service(test_qapp, test_policy_manager, real_builder):
