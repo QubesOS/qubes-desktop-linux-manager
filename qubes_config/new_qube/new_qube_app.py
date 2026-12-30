@@ -194,6 +194,7 @@ class CreateNewQube(Gtk.Application):
             ),
         }
 
+        self.builder.get_object("left_box").connect("focus", self._tab_to_qube_name)
         self.qube_type_app.connect("toggled", self._type_selected)
         self.qube_type_template.connect("toggled", self._type_selected)
         self.qube_type_standalone.connect("toggled", self._type_selected)
@@ -269,6 +270,16 @@ class CreateNewQube(Gtk.Application):
         else:
             self.create_button.set_sensitive(True)
             self.qube_name.get_style_context().remove_class("invalid_entry")
+
+    def _tab_to_qube_name(
+        self, qube_types: Gtk.Box, direction: Gtk.DirectionType
+    ) -> bool:
+        if direction != Gtk.DirectionType.TAB_FORWARD:
+            return False
+        if qube_types.get_focus_child() is None:
+            return False
+        self.qube_name.grab_focus()
+        return True
 
     def _type_selected(self, button: Gtk.RadioButton):
         button_name = button.get_name()
