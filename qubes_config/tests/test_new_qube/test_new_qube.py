@@ -22,7 +22,10 @@
 # pylint: disable=missing-class-docstring
 # pylint: disable=unnecessary-dunder-call
 import subprocess
-from unittest.mock import patch, call, ANY
+from unittest.mock import patch, call, ANY, Mock
+
+from gi.repository import Gtk
+from qubesadmin.tests.mock_app import MockQubesComplete
 
 from ...new_qube.new_qube_app import CreateNewQube
 from ...new_qube.application_selector import AddButton
@@ -47,6 +50,32 @@ def mock_output(command, *_args, **_kwargs):
         if vm_name == "fedora-36":
             return b"firefox.desktop"
     return b""
+
+
+@patch("subprocess.check_output", side_effect=mock_output)
+def test_tab_from_qube_type_focuses_name(
+    _mock_subprocess: Mock, test_qapp: MockQubesComplete, new_qube_builder: Gtk.Builder
+) -> None:
+    assert new_qube_builder
+    app = CreateNewQube(test_qapp)
+    app.perform_setup()
+    app.qube_type_app.grab_focus()
+
+    app.builder.get_object("left_box").child_focus(Gtk.DirectionType.TAB_FORWARD)
+    assert app.main_window.get_focus() == app.qube_name
+
+
+def test_enter_in_qube_name_activates_create(new_qube_builder: Gtk.Builder) -> None:
+    name = new_qube_builder.get_object("qube_name")
+    create = new_qube_builder.get_object("create_button")
+    activated = Mock()
+    create.connect("activate", activated)
+
+    name.activate()
+    activated.assert_not_called()
+    create.set_sensitive(True)
+    name.activate()
+    activated.assert_called_once_with(create)
 
 
 @patch("subprocess.check_output", side_effect=mock_output)

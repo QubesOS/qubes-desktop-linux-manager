@@ -323,6 +323,8 @@
                 <property name="visible">True</property>
                 <property name="sensitive">False</property>
                 <property name="can-focus">True</property>
+                <property name="can-default">True</property>
+                <property name="has-default">True</property>
                 <property name="receives-default">True</property>
                 <property name="use-underline">True</property>
                 <style>
@@ -424,6 +426,7 @@
                           <object class="GtkEntry" id="qube_name">
                             <property name="visible">True</property>
                             <property name="can-focus">True</property>
+                            <property name="activates-default">True</property>
                             <property name="tooltip-markup" translatable="yes">Qube name can have up to 63 characters
 A-Z, a-z, numbers, hyphen, underscores and dot are accepted
 The first character must be a letter
