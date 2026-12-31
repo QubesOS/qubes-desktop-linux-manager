@@ -69,6 +69,8 @@ Requires:  xhost
 Requires:  gtksourceview4
 Requires:  gnome-icon-theme
 Requires:  python3-ansible-runner
+# qui-clipboard reads the dom0 clipboard with wl-paste in Wayland sessions
+Recommends:  wl-clipboard
 
 Provides:   qui = %{version}-%{release}
 Obsoletes:  qui < 4.0.0
