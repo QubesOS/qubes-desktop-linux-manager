@@ -42,6 +42,7 @@ from ..widgets.gtk_utils import (
 )
 from ..widgets.gtk_widgets import ProgressBarDialog, ViewportHandler
 from ..widgets.utils import open_url_in_disposable
+from .settings_search import SettingsSearch
 from .page_handler import PageHandler
 from .policy_handler import PolicyHandler, VMSubsetPolicyHandler
 from .policy_rules import (
@@ -378,6 +379,17 @@ class GlobalConfig(Gtk.Application):
         self.main_window: Gtk.Window = self.builder.get_object("main_window")
         self.main_notebook: Gtk.Notebook = self.builder.get_object("main_notebook")
 
+        self.search = SettingsSearch(self.main_notebook)
+        box = self.builder.get_object("background_box")
+        box.pack_start(self.search, False, False, 0)
+        box.reorder_child(self.search, 0)
+        self.search.show_all()
+        accelerators = Gtk.AccelGroup()
+        self.main_window.add_accel_group(accelerators)
+        key, modifiers = Gtk.accelerator_parse("<Control>f")
+        self.search.entry.add_accelerator(
+            "grab-focus", accelerators, key, modifiers, Gtk.AccelFlags.VISIBLE
+        )
         load_theme(
             widget=self.main_window,
             package_name="qubes_config",
@@ -647,6 +659,7 @@ qubes.Filecopy * @anyvm @anyvm ask""",
         old_page_num = self.main_notebook.get_current_page()
         allow_switch = self.verify_changes()
         if not allow_switch:
+            self.search.refresh()
             GLib.timeout_add(
                 1, lambda: self.main_notebook.set_current_page(old_page_num)
             )
