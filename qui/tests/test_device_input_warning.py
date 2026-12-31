@@ -138,3 +138,68 @@ def test_filled_sections_have_no_note():
     )
 
     assert not empty_notes(menu)
+
+
+def test_reattach_blocked_by_policy():
+    """Re-attaching a device to a denied qube is marked and disabled."""
+    device = make_device([SMART_CARD])
+    source = make_vm("work")
+    target_qube = make_qube("vault")
+    target_qube.devices_denied = SMART_CARD
+    target = backend.VM(target_qube)
+    device.attachments.add(source)
+
+    menu = DeviceMenu(actionable_widgets.MainDeviceWidget(device), [source, target], [])
+
+    items = [
+        item
+        for item in menu.get_children()
+        if isinstance(item.get_child(), actionable_widgets.DetachAndAttachWidget)
+    ]
+    assert len(items) == 1
+    widget = items[0].get_child()
+    assert "(blocked by policy)" in widget.backend_label.get_text()
+    assert widget.actionable is False
+    assert items[0].get_sensitive() is False
+
+
+def test_reattach_allowed_by_policy():
+    """Re-attaching a device to an allowed qube stays enabled and unlabeled."""
+    device = make_device([SMART_CARD])
+    source = make_vm("work")
+    target = make_vm("personal")
+    device.attachments.add(source)
+
+    menu = DeviceMenu(actionable_widgets.MainDeviceWidget(device), [source, target], [])
+
+    items = [
+        item
+        for item in menu.get_children()
+        if isinstance(item.get_child(), actionable_widgets.DetachAndAttachWidget)
+    ]
+    assert len(items) == 1
+    widget = items[0].get_child()
+    assert "(blocked by policy)" not in widget.backend_label.get_text()
+    assert widget.actionable is True
+    assert items[0].get_sensitive() is True
+
+
+def test_attach_blocked_by_policy():
+    """Initial attach to a denied qube is marked and disabled."""
+    device = make_device([SMART_CARD])
+    target_qube = make_qube("vault")
+    target_qube.devices_denied = SMART_CARD
+    target = backend.VM(target_qube)
+
+    menu = DeviceMenu(actionable_widgets.MainDeviceWidget(device), [target], [])
+
+    items = [
+        item
+        for item in menu.get_children()
+        if isinstance(item.get_child(), actionable_widgets.AttachWidget)
+    ]
+    assert len(items) == 1
+    widget = items[0].get_child()
+    assert "(blocked by policy)" in widget.backend_label.get_text()
+    assert widget.actionable is False
+    assert items[0].get_sensitive() is False
