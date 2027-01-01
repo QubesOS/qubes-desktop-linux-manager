@@ -138,11 +138,11 @@
                 <child>
                   <object class="GtkScrolledWindow">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>
+                    <property name="can-focus">False</property>
                     <property name="shadow-type">in</property>
                     <child>
                       <object class="GtkTreeView" id="vm_list">
-                        <property name="can-focus">False</property>
+                        <property name="can-focus">True</property>
                         <property name="model">list_store</property>
                         <property name="rules-hint">True</property>
                         <property name="activate-on-single-click">True</property>
@@ -304,14 +304,14 @@ Selected qubes will be automatically started if necessary and shutdown after suc
                         <child>
                           <object class="GtkScrolledWindow">
                             <property name="visible">True</property>
-                            <property name="can-focus">True</property>
+                            <property name="can-focus">False</property>
                             <property name="hexpand">True</property>
                             <property name="vexpand">True</property>
                             <property name="shadow-type">in</property>
                             <child>
                               <object class="GtkTreeView" id="progress_list">
                                 <property name="visible">True</property>
-                                <property name="can-focus">False</property>
+                                <property name="can-focus">True</property>
                                 <property name="hexpand">True</property>
                                 <property name="vexpand">True</property>
                                 <property name="model">list_store</property>
@@ -579,7 +579,7 @@ Selected qubes will be automatically started if necessary and shutdown after suc
                 <child>
                   <object class="GtkScrolledWindow">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>
+                    <property name="can-focus">False</property>
                     <property name="hexpand">True</property>
                     <property name="vexpand">True</property>
                     <property name="shadow-type">in</property>
@@ -659,7 +659,7 @@ Selected qubes will be automatically started if necessary and shutdown after suc
                     </child>
                     <child>
                       <object class="GtkScrolledWindow" id="restart_scrolled_window">
-                        <property name="can-focus">True</property>
+                        <property name="can-focus">False</property>
                         <property name="margin-bottom">16</property>
                         <property name="hexpand">True</property>
                         <property name="vexpand">True</property>
@@ -667,7 +667,7 @@ Selected qubes will be automatically started if necessary and shutdown after suc
                         <child>
                           <object class="GtkTreeView" id="restart_list">
                             <property name="visible">True</property>
-                            <property name="can-focus">False</property>
+                            <property name="can-focus">True</property>
                             <property name="hexpand">True</property>
                             <property name="vexpand">True</property>
                             <property name="model">restart_list_store</property>

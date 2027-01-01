@@ -108,6 +108,8 @@ class ProgressPage:
         self.progress_list: Gtk.TreeView = self.builder.get_object("progress_list")
         self.selection: Gtk.TreeSelection = self.progress_list.get_selection()
         self.progress_list.connect("row-activated", self.row_selected)
+        from qui.updater.utils import enable_treeview_keyboard_nav
+        enable_treeview_keyboard_nav(self.progress_list)
         progress_column: Gtk.TreeViewColumn = self.builder.get_object("progress_column")
         renderer = CellRendererProgressWithResult()
         renderer.props.ypad = 10
