@@ -368,8 +368,7 @@ def enable_treeview_keyboard_nav(treeview: Gtk.TreeView) -> None:
 
     def on_key_press(widget, event):
         if event.keyval == Gdk.KEY_space and not (
-            event.state
-            & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK)
+            event.state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK)
         ):
             path, col = widget.get_cursor()
             if path is not None:

@@ -47,6 +47,7 @@ from qui.updater.utils import (
     RowWrapper,
     ListWrapper,
     on_head_checkbox_toggled,
+    enable_treeview_keyboard_nav,
 )
 
 from locale import gettext as l
@@ -79,7 +80,6 @@ class SummaryPage:
         self.label_summary: Gtk.Label = self.builder.get_object("label_summary")
 
         self.restart_list.connect("row-activated", self.on_checkbox_toggled)
-        from qui.updater.utils import enable_treeview_keyboard_nav
         enable_treeview_keyboard_nav(self.restart_list)
         self.app_vm_list: Gtk.ListStore = self.builder.get_object("restart_list_store")
         restart_checkbox_column: Gtk.TreeViewColumn = self.builder.get_object(
