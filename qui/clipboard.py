@@ -78,19 +78,30 @@ PASTE_FEATURE = "gui-default-secure-paste-sequence"
 DATA_TYPE_TEXT = 0
 DATA_TYPE_IMAGE = 1
 
+# MAX_CLIPBOARD_BUFFER_SIZE in qubes-gui-protocol.h, the highest possible limit
+# for text. The GUI agent announces any longer text as one byte more than this.
+MAX_TEXT_SIZE = 256000
+
 # Defining all messages in one place for easy modification
 ERROR_MALFORMED_DATA = _("Malformed clipboard data received from qube: <b>{vmname}</b>")
 ERROR_ON_COPY = _("Failed to fetch clipboard data from qube: <b>{vmname}</b>")
 ERROR_ON_PASTE = _("Failed to paste global clipboard contents to qube: <b>{vmname}</b>")
 ERROR_OVERSIZED_DATA = _(
     "Global clipboard size exceeded.\n"
-    "qube: <b>{vmname}</b> attempted to send {size} bytes to global clipboard."
-    "\nCurrent global clipboard limit is {limit}, increase limit or use "
-    "<i>qvm-copy</i> to transfer large amounts of data between qubes."
+    "qube: <b>{vmname}</b> attempted to send {size} to global clipboard."
+    "\nCurrent global clipboard limit is {limit}. Increase it in <b>Qubes "
+    "Global Config</b>, tab <b>Clipboard</b>, or use <i>qvm-copy</i> to "
+    "transfer large amounts of data between qubes."
+)
+ERROR_TEXT_OVER_MAXIMUM = _(
+    "Global clipboard size exceeded.\n"
+    "qube: <b>{vmname}</b> attempted to send more than {maximum} to global "
+    "clipboard.\nThis is the highest possible limit. Use <i>qvm-copy</i> to "
+    "transfer large amounts of data between qubes."
 )
 WARNING_POSSIBLE_TRUNCATION = _(
     "Global clipboard size limit exceed.\n"
-    "qube: <b>{vmname}</b> attempted to send {size} bytes to global clipboard."
+    "qube: <b>{vmname}</b> attempted to send {size} to global clipboard."
     "\nGlobal clipboard might have been truncated.\n"
     "<small>Use <i>qvm-copy</i> to transfer large amounts of data between "
     "qubes.</small>"
@@ -157,6 +168,17 @@ class EventHandler(pyinotify.ProcessEvent):
                 vmname=metadata["vmname"], size=size
             )
             icon = "dialog-warning"
+        elif (
+            metadata["oversized_request"]
+            and metadata.get("data_type") != DATA_TYPE_IMAGE
+            and metadata["sent_size"] > MAX_TEXT_SIZE
+        ):
+            # the real size is unknown, and increasing the limit cannot help
+            body = ERROR_TEXT_OVER_MAXIMUM.format(
+                vmname=metadata["vmname"],
+                maximum=clipboard_formatted_size(MAX_TEXT_SIZE),
+            )
+            icon = "dialog-error"
         elif metadata["oversized_request"]:
             body = ERROR_OVERSIZED_DATA.format(
                 vmname=metadata["vmname"],
