@@ -43,6 +43,7 @@ from qui.updater.utils import (
     RowWrapper,
     ListWrapper,
     on_head_checkbox_toggled,
+    enable_treeview_keyboard_nav,
 )
 
 
@@ -83,6 +84,7 @@ class IntroPage:
         )
 
         self.vm_list.connect("row-activated", self.on_checkbox_toggled)
+        enable_treeview_keyboard_nav(self.vm_list)
 
         self.info_how_it_works: Gtk.Label = self.builder.get_object("info_how_it_works")
         self.info_how_it_works.set_label(

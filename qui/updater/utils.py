@@ -26,7 +26,8 @@ from enum import Enum
 from typing import List, Optional
 
 gi.require_version("Gtk", "3.0")  # isort:skip
-from gi.repository import Gtk
+gi.require_version("Gdk", "3.0")  # isort:skip
+from gi.repository import Gdk, Gtk
 
 
 def disable_checkboxes(func):
@@ -360,3 +361,29 @@ class ListWrapper:
         if value1 == value2:
             return 0
         return 1
+
+
+def enable_treeview_keyboard_nav(treeview: Gtk.TreeView) -> None:
+    """Allow Space activation and ensure an initial cursor row on focus."""
+
+    def on_key_press(widget, event):
+        if event.keyval == Gdk.KEY_space and not (
+            event.state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK)
+        ):
+            path, col = widget.get_cursor()
+            if path is not None:
+                col = col or widget.get_column(0)
+                if col is not None:
+                    widget.row_activated(path, col)
+                    return True
+        return False
+
+    def on_focus_in(widget, _event):
+        path, _ = widget.get_cursor()
+        model = widget.get_model()
+        if path is None and model is not None and len(model) > 0:
+            widget.set_cursor(Gtk.TreePath.new_first(), widget.get_column(0), False)
+        return False
+
+    treeview.connect("key-press-event", on_key_press)
+    treeview.connect("focus-in-event", on_focus_in)

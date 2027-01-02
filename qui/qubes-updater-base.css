@@ -233,6 +233,15 @@ treeview.view:selected {
     background-color: #99bfff;
 }
 
+treeview.view:focus {
+    outline: 1px solid @qubes-blue;
+    outline-offset: -1px;
+}
+
+treeview.view:selected:focus {
+    background-color: #6ea6ff;
+}
+
 .add_label {
     color: @qubes-blue;
     font-weight: bold;
