@@ -22,7 +22,14 @@
 # pylint: disable=missing-class-docstring
 # pylint: disable=unnecessary-dunder-call
 import subprocess
+import unittest.mock
 from unittest.mock import patch, call, ANY
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk
 
 from ...new_qube.new_qube_app import CreateNewQube
 from ...new_qube.application_selector import AddButton
@@ -659,3 +666,57 @@ def test_new_dvm_tpl(mock_error, _mock_subprocess, test_qapp, new_qube_builder):
         )
 
     mock_error.assert_not_called()
+
+@patch('subprocess.check_output', side_effect=mock_output)
+@patch('qubes_config.new_qube.new_qube_app.show_error')
+def test_qube_type_keyboard_navigation(mock_error, mock_subprocess,
+                                       test_qapp, new_qube_builder):
+    assert new_qube_builder
+    new_qube_app = CreateNewQube(test_qapp)
+    new_qube_app.perform_setup()
+
+    assert not new_qube_app.builder.get_object(
+        "main_scrolled_window").get_can_focus()
+    assert new_qube_app.create_button.get_can_default()
+    assert new_qube_app.create_button.get_has_default()
+    assert new_qube_app.qube_name.get_activates_default()
+
+    buttons = [
+        new_qube_app.qube_type_app,
+        new_qube_app.qube_type_template,
+        new_qube_app.qube_type_standalone,
+        new_qube_app.qube_type_disposable,
+        new_qube_app.qube_type_dvm_template,
+    ]
+
+    assert new_qube_app.qube_type_app.get_active()
+
+    event = unittest.mock.Mock()
+    event.keyval = Gdk.KEY_Down
+    handled = CreateNewQube._on_type_key_press(
+        new_qube_app.qube_type_app, event, buttons)
+    assert handled is True
+    assert new_qube_app.qube_type_template.get_active()
+
+    event.keyval = Gdk.KEY_Up
+    handled = CreateNewQube._on_type_key_press(
+        new_qube_app.qube_type_template, event, buttons)
+    assert handled is True
+    assert new_qube_app.qube_type_app.get_active()
+
+    event.keyval = Gdk.KEY_Up
+    handled = CreateNewQube._on_type_key_press(
+        new_qube_app.qube_type_app, event, buttons)
+    assert handled is True
+    assert new_qube_app.qube_type_dvm_template.get_active()
+
+    event.keyval = Gdk.KEY_Tab
+    handled = CreateNewQube._on_type_key_press(
+        new_qube_app.qube_type_app, event, buttons)
+    assert handled is False
+
+    # unknown widget is ignored
+    event.keyval = Gdk.KEY_Down
+    handled = CreateNewQube._on_type_key_press(
+        unittest.mock.Mock(), event, buttons)
+    assert handled is False
