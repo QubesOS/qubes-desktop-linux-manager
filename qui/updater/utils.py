@@ -372,15 +372,17 @@ def enable_treeview_keyboard_nav(treeview: Gtk.TreeView) -> None:
         ):
             path, col = widget.get_cursor()
             if path is not None:
-                widget.row_activated(path, col)
-                return True
+                col = col or widget.get_column(0)
+                if col is not None:
+                    widget.row_activated(path, col)
+                    return True
         return False
 
     def on_focus_in(widget, _event):
         path, _ = widget.get_cursor()
         model = widget.get_model()
         if path is None and model is not None and len(model) > 0:
-            widget.set_cursor(Gtk.TreePath.new_first(), None, False)
+            widget.set_cursor(Gtk.TreePath.new_first(), widget.get_column(0), False)
         return False
 
     treeview.connect("key-press-event", on_key_press)
