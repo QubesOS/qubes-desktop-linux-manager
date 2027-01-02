@@ -52,7 +52,8 @@ from ..widgets.gtk_widgets import (
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, GObject, GLib, Gio
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gtk, GObject, GLib, Gio
 
 import gettext
 
@@ -194,11 +195,20 @@ class CreateNewQube(Gtk.Application):
             ),
         }
 
-        self.qube_type_app.connect("toggled", self._type_selected)
-        self.qube_type_template.connect("toggled", self._type_selected)
-        self.qube_type_standalone.connect("toggled", self._type_selected)
-        self.qube_type_disposable.connect("toggled", self._type_selected)
-        self.qube_type_dvm_template.connect("toggled", self._type_selected)
+        qube_type_buttons = [
+            self.qube_type_app,
+            self.qube_type_template,
+            self.qube_type_standalone,
+            self.qube_type_disposable,
+            self.qube_type_dvm_template,
+        ]
+        for btn in qube_type_buttons:
+            btn.connect("toggled", self._type_selected)
+            btn.connect(
+                "key-press-event",
+                self._on_type_key_press,
+                qube_type_buttons,
+            )
 
         label_dict = {}
         for label in self.qapp.labels:
@@ -249,6 +259,19 @@ class CreateNewQube(Gtk.Application):
 
     def _quit(self, *_args):
         self.quit()
+
+    @staticmethod
+    def _on_type_key_press(widget, event, buttons):
+        if event.keyval not in (Gdk.KEY_Up, Gdk.KEY_Down):
+            return False
+        if widget not in buttons:
+            return False
+        idx = buttons.index(widget)
+        step = -1 if event.keyval == Gdk.KEY_Up else 1
+        target = buttons[(idx + step) % len(buttons)]
+        target.grab_focus()
+        target.set_active(True)
+        return True
 
     @staticmethod
     def register_signals():
